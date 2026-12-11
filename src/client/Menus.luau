@@ -70,12 +70,20 @@ end)
 local rewardButton = UI.Button({ Text = "DAILY GIFT!", Color = C.Orange, Position = UDim2.fromOffset(16, 256), Size = UDim2.fromOffset(160, 48), Visible = false, Parent = hud }, function()
 	Net.Ask("ClaimLogin")
 end)
--- Store, Inventory and Robux shop icons
-local function iconButton(name, emoji, caption, color, position, onClick)
-	local button = UI.Button({ Name = name, Text = "", Color = color, Position = position, Size = UDim2.fromOffset(84, 84), Parent = hud }, onClick)
-	UI.Label({ Text = emoji, Position = UDim2.fromScale(0.1, 0), Size = UDim2.fromScale(0.8, 0.62), Parent = button })
-	local label = UI.Label({ Text = caption, Position = UDim2.fromScale(0, 0.62), Size = UDim2.fromScale(1, 0.34), TextColor3 = C.White, Parent = button })
-	UI.TextStroke(label, 2)
+-- Store, Inventory and Robux shop icons: big tilted icon tiles down the right side, name underneath
+local iconCount = 0
+local function iconButton(name, emoji, caption, color, onClick)
+	iconCount += 1
+	local button = UI.Button({ Name = name, Text = "", Color = color, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -24, 0.5, -150 + (iconCount - 1) * 104), Size = UDim2.fromOffset(78, 78), Parent = hud }, onClick)
+	button.BackgroundTransparency = 1
+	button:FindFirstChildOfClass("UIStroke"):Destroy()
+	local tile = UI.Make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), Position = UDim2.fromOffset(4, -4), Size = UDim2.fromOffset(62, 62), Rotation = -8, Parent = button })
+	UI.Corner(tile, 14)
+	UI.Stroke(tile, 4, Color3.fromRGB(20, 14, 35))
+	UI.Make("UIGradient", { Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.35), color), Rotation = 90, Parent = tile })
+	UI.Label({ Text = emoji, Position = UDim2.fromScale(0.12, 0.1), Size = UDim2.fromScale(0.76, 0.76), Parent = tile })
+	local label = UI.Label({ Text = caption, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, -18), Size = UDim2.fromOffset(100, 26), TextColor3 = C.White, Parent = button })
+	UI.TextStroke(label, 3)
 	return button
 end
 local function openShop(tab)
@@ -87,13 +95,13 @@ Admin.Init(hud, function()
 	playMenu.Visible, statsPanel.Visible = false, false
 	Shop.Close()
 end)
-iconButton("StoreIcon", "🛒", "STORE", C.Orange, UDim2.fromOffset(16, 316), function()
+iconButton("StoreIcon", "🛒", "Shop", C.Red, function()
 	openShop("Crates")
 end)
-iconButton("InventoryIcon", "🎒", "ITEMS", C.Purple, UDim2.fromOffset(110, 316), function()
+iconButton("InventoryIcon", "🎒", "Items", C.Blue, function()
 	openShop("Inventory")
 end)
-iconButton("RobuxIcon", "💎", "ROBUX", C.Blue, UDim2.fromOffset(204, 316), function()
+iconButton("RobuxIcon", "💎", "Robux", C.Green, function()
 	openShop("Robux")
 end)
 

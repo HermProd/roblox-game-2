@@ -39,7 +39,7 @@ print("p2 VIP on join:", p2:GetAttribute("VIP"), "diamond chair:", PlayerData.Ge
 -- the ROBUX tab
 named("RobuxIcon").Activated:Fire()
 SIM.advance(0.5)
-local title = find("TextLabel", function(l) return l.Text == "💎 Robux Shop" end)
+local title = find("TextLabel", function(l) return l.Text == "ROBUX SHOP" end)
 print("robux tab open:", title ~= nil, "page shown:", find("Frame", function(f) return f.Name == "RobuxPage" end).Visible)
 print("pack 1 (no id):", named("CoinPack1").Text, " pack 2:", named("CoinPack2").Text, " 2x:", named("PassDoubleCoins").Text)
 named("CoinPack1").Activated:Fire()
@@ -78,4 +78,18 @@ local ok, coins = PlayerData.ClaimLogin(p2)
 print("VIP daily gift:", ok, coins, "got", PlayerData.Get(p2).Coins - p2coins)
 local ok1, coins1 = PlayerData.ClaimLogin(p1)
 print("normal daily gift:", ok1, coins1)
+-- the new chair models: sitting in a Galaxy chair builds a Cosmic Throne (and no legs: it hovers)
+local seat
+for _, d in workspace:GetDescendants() do if d.Name == "Chair" and d.ClassName == "Seat" then seat = d break end end
+local function hiddenLegs() local n = 0 for _, d in workspace:GetDescendants() do if d.Name == "ChairLegs" and d.Transparency == 1 then n += 1 end end return n end
+data.Inventory.Galaxy = true
+Request.OnServerInvoke(p1, "EquipSkin", "Galaxy")
+SIM.sit(p1, seat)
+SIM.advance(0.5)
+local model = seat:FindFirstChild("SkinEffect")
+local function count(m) local n = 0 for _, c in m:GetChildren() do if c.ClassName == "Part" then n += 1 end end return n end
+print("galaxy chair model parts:", model and model.ClassName, model and count(model), "hidden legs:", hiddenLegs())
+SIM.sit(p1, nil)
+SIM.advance(0.5)
+print("stood up: model gone", seat:FindFirstChild("SkinEffect") == nil, "hidden legs:", hiddenLegs())
 print("errors:", ERRORS or 0)

@@ -216,8 +216,8 @@ local function chair(position, target, color)
 	local cf = CFrame.lookAt(position, Vector3.new(target.X, position.Y, target.Z))
 	local seat = part({ ClassName = "Seat", Name = "Chair", Size = Vector3.new(2.6, 0.6, 2.6), CFrame = cf * CFrame.new(0, 1.8, 0), Color = color, Material = Enum.Material.SmoothPlastic })
 	local back = part({ Name = "ChairBack", Size = Vector3.new(2.6, 2.6, 0.4), CFrame = cf * CFrame.new(0, 3.3, 1.2), Color = color })
-	part({ Name = "ChairLegs", Size = Vector3.new(2, 1.5, 2), CFrame = cf * CFrame.new(0, 0.75, 0), Color = WOOD_DARK, Material = Enum.Material.Wood })
-	return seat, back
+	local legs = part({ Name = "ChairLegs", Size = Vector3.new(2, 1.5, 2), CFrame = cf * CFrame.new(0, 0.75, 0), Color = WOOD_DARK, Material = Enum.Material.Wood })
+	return seat, back, legs
 end
 
 -- Fence: posts at the points, two rails between neighbours
@@ -410,7 +410,128 @@ local TITLES = { Duel = "1V1", Teams = "2V2", FFA = "FREE FOR ALL" }
 
 -- ===== Chair skins =====
 -- While you sit in a table chair it shows your equipped skin; when you get up it goes back to normal.
-local seated = {} -- [seat] = { Player, Back, Color, BackColor }
+local seated = {} -- [seat] = { Player, Back, Legs, Color, BackColor, Skin, Deco, Movers }
+
+-- Tier 3 / VIP chairs are new models: extra glowing pieces built around the chair while you sit in it.
+-- (seat space: x = sideways, y = up, +z = behind you; the back is at z = 1.2, its top at y = 2.8)
+local function decoPart(holder, info, seat, props)
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	p.Material = props.Material or Enum.Material.Neon
+	p.Shape = props.Shape or Enum.PartType.Block
+	p.Size = props.Size
+	p.Transparency = props.Transparency or 0
+	p.CFrame = seat.CFrame * (props.At or CFrame.new())
+	p.Name = props.Name or "Deco"
+	p.Parent = holder
+	-- Tint: which skin color it follows (0 = seat color, 0.5 = back color; animated skins keep fading)
+	table.insert(info.Deco, { Part = p, Tint = props.Tint or 0, Fixed = props.Color })
+	if props.Color then
+		p.Color = props.Color
+	end
+	if props.Move then
+		table.insert(info.Movers, { Part = p, Move = props.Move })
+	end
+	return p
+end
+
+local GOLD_TRIM = Color3.fromRGB(255, 215, 70)
+local MODEL_BUILDERS = {
+	-- no legs: floats on a ring of light spinning under the seat
+	Hover = function(add)
+		for i = 1, 10 do
+			local angle = i / 10 * math.pi * 2
+			add({ Size = Vector3.new(0.45, 0.25, 0.45), Tint = 0.5, Move = function(t)
+				local a = angle + t * 2
+				return CFrame.new(math.cos(a) * 1.6, -1.1, math.sin(a) * 1.6) * CFrame.Angles(0, -a, 0)
+			end })
+		end
+		add({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.15, 2.6, 2.6), At = CFrame.new(0, -1.15, 0) * CFrame.Angles(0, 0, math.pi / 2), Transparency = 0.45 })
+	end,
+	-- three glowing orbs circling the chair
+	Orbit = function(add)
+		for i = 1, 3 do
+			local phase = i / 3 * math.pi * 2
+			add({ Shape = Enum.PartType.Ball, Size = Vector3.new(0.6, 0.6, 0.6), Tint = i / 3, Move = function(t)
+				local a = phase + t * 1.4
+				return CFrame.new(math.cos(a) * 2.6, 1.4 + math.sin(t * 2 + phase) * 0.6, math.sin(a) * 2.6)
+			end })
+		end
+	end,
+	-- a tall back with a crown of points, and armrests
+	Throne = function(add)
+		add({ Material = Enum.Material.Glass, Size = Vector3.new(2.8, 2.2, 0.5), At = CFrame.new(0, 3.9, 1.25), Tint = 0.5 })
+		add({ Size = Vector3.new(3, 0.3, 0.6), At = CFrame.new(0, 2.85, 1.25), Color = GOLD_TRIM })
+		for _, x in { -1.1, 0, 1.1 } do
+			local tall = x == 0 and 1.1 or 0.8
+			add({ Size = Vector3.new(tall, tall, 0.4), At = CFrame.new(x, 5 + (x == 0 and 0.15 or 0), 1.25) * CFrame.Angles(0, 0, math.rad(45)), Color = GOLD_TRIM })
+		end
+		for _, side in { -1, 1 } do
+			add({ Material = Enum.Material.Glass, Size = Vector3.new(0.45, 0.5, 2.4), At = CFrame.new(side * 1.5, 0.75, 0), Tint = 0.5 })
+			add({ Shape = Enum.PartType.Ball, Size = Vector3.new(0.7, 0.7, 0.7), At = CFrame.new(side * 1.5, 0.85, -1.25), Color = GOLD_TRIM })
+		end
+	end,
+	-- two wings of glowing feathers behind the back, slowly flapping
+	Wings = function(add)
+		for _, side in { -1, 1 } do
+			for f = 1, 5 do
+				local spread = math.rad(8 + f * 16)
+				local length = 4.6 - f * 0.45
+				add({ Size = Vector3.new(0.8, length, 0.15), Tint = f / 5, Move = function(t)
+					local flap = math.sin(t * 2.2) * math.rad(8)
+					return CFrame.new(side * 1.2, 3.4, 1.6) * CFrame.Angles(0, side * math.rad(-20), side * -(spread + flap)) * CFrame.new(0, length / 2, 0)
+				end })
+			end
+		end
+	end,
+	-- a spinning halo above the throne
+	Halo = function(add)
+		for i = 1, 12 do
+			local angle = i / 12 * math.pi * 2
+			add({ Shape = Enum.PartType.Ball, Size = Vector3.new(0.4, 0.4, 0.4), Color = GOLD_TRIM, Move = function(t)
+				local a = angle + t * 1.5
+				return CFrame.new(math.cos(a) * 1.2, 6.4, 1.1 + math.sin(a) * 1.2)
+			end })
+		end
+	end,
+	-- a big diamond floating and turning above the throne
+	Diamond = function(add)
+		add({ Material = Enum.Material.Glass, Size = Vector3.new(1.1, 1.1, 1.1), Transparency = 0.15, Color = Color3.fromRGB(150, 235, 255), Move = function(t)
+			return CFrame.new(0, 6.7 + math.sin(t * 2) * 0.25, 1.2) * CFrame.Angles(0, t * 1.5, 0) * CFrame.Angles(math.rad(45), 0, math.rad(45))
+		end })
+	end,
+}
+
+local function buildModel(seat, info, skin)
+	info.Deco, info.Movers = {}, {}
+	if info.Legs then
+		info.Legs.Transparency = 0
+	end
+	if not skin or not skin.Model then
+		return
+	end
+	local holder = Instance.new("Model")
+	holder.Name = "SkinEffect"
+	local function add(props)
+		return decoPart(holder, info, seat, props)
+	end
+	for _, piece in skin.Model do
+		if MODEL_BUILDERS[piece] then
+			MODEL_BUILDERS[piece](add)
+		end
+	end
+	if table.find(skin.Model, "Hover") and info.Legs then
+		info.Legs.Transparency = 1
+	end
+	for _, d in info.Deco do
+		if not d.Fixed then
+			d.Part.Color = d.Tint < 0.25 and skin.Seat or skin.Back
+		end
+	end
+	holder.Parent = seat
+end
+
 local function paint(seat, player)
 	local info = seated[seat]
 	if not info then
@@ -424,6 +545,7 @@ local function paint(seat, player)
 	local skinId = player and player:GetAttribute("ChairSkin")
 	local skin = skinId and skinId ~= Crates.Default and Crates.Skins[skinId]
 	info.Skin = skin or nil
+	buildModel(seat, info, skin or nil)
 	if not skin then
 		seat.Color, seat.Material, seat.Reflectance = info.Color, Enum.Material.SmoothPlastic, 0
 		info.Back.Color, info.Back.Material = info.BackColor, Enum.Material.SmoothPlastic
@@ -472,6 +594,20 @@ local function animateChairs(now)
 		if skin and skin.Cycle then
 			seat.Color = Crates.ColorAt(skin, now)
 			info.Back.Color = Crates.ColorAt(skin, now, 0.5)
+			for _, d in info.Deco or {} do
+				if not d.Fixed then
+					d.Part.Color = Crates.ColorAt(skin, now, d.Tint)
+				end
+			end
+		end
+	end
+end
+
+-- The moving pieces (spinning rings, orbiting orbs, flapping wings) move every frame
+local function moveChairParts(now)
+	for seat, info in seated do
+		for _, m in info.Movers or {} do
+			m.Part.CFrame = seat.CFrame * m.Move(now)
 		end
 	end
 end
@@ -486,8 +622,8 @@ function Lobby.RefreshSkin(player)
 end
 
 -- Sitting in this table chair queues you; standing up leaves the queue
-local function tableSeat(seat, back, onSit, onStand)
-	seated[seat] = { Player = nil, Back = back, Color = seat.Color, BackColor = back.Color }
+local function tableSeat(seat, back, legs, onSit, onStand)
+	seated[seat] = { Player = nil, Back = back, Legs = legs, Color = seat.Color, BackColor = back.Color }
 	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
 		local info = seated[seat]
 		local humanoid = seat.Occupant
@@ -510,8 +646,8 @@ local function station(mode, difficulty, center, target, hooks)
 	local accent = difficulty == "Easy" and GREEN or RED
 	local title = TITLES[mode]
 	local facing = CFrame.lookAt(center, Vector3.new(target.X, 0, target.Z))
-	local function seatAt(seat, back, side)
-		tableSeat(seat, back, function(player)
+	local function seatAt(seat, back, legs, side)
+		tableSeat(seat, back, legs, function(player)
 			hooks.Sit(player, mode, difficulty, id, side)
 		end, function(player)
 			hooks.Stand(player, mode, difficulty, id)
@@ -543,10 +679,10 @@ local function station(mode, difficulty, center, target, hooks)
 		else
 			-- two blue chairs against two red chairs
 			for _, sz in { -2.2, 2.2 } do
-				local blueSeat, blueBack = chair((facing * CFrame.new(-5, 0, sz)).Position, (facing * CFrame.new(0, 0, sz)).Position, BLUE)
-				seatAt(blueSeat, blueBack, 1)
-				local redSeat, redBack = chair((facing * CFrame.new(5, 0, sz)).Position, (facing * CFrame.new(0, 0, sz)).Position, RED)
-				seatAt(redSeat, redBack, 2)
+				local blueSeat, blueBack, blueLegs = chair((facing * CFrame.new(-5, 0, sz)).Position, (facing * CFrame.new(0, 0, sz)).Position, BLUE)
+				seatAt(blueSeat, blueBack, blueLegs, 1)
+				local redSeat, redBack, redLegs = chair((facing * CFrame.new(5, 0, sz)).Position, (facing * CFrame.new(0, 0, sz)).Position, RED)
+				seatAt(redSeat, redBack, redLegs, 2)
 			end
 		end
 	end
@@ -1098,6 +1234,12 @@ function Lobby.Build(hooks)
 		while true do
 			pcall(animateChairs, os.clock())
 			task.wait(0.1)
+		end
+	end)
+	task.spawn(function()
+		while true do
+			pcall(moveChairParts, os.clock())
+			task.wait()
 		end
 	end)
 end
