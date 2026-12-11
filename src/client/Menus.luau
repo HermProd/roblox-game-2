@@ -370,7 +370,9 @@ Net.QueueStatus.OnClientEvent:Connect(function(status)
 	end
 	dots = dots % 3 + 1
 	local text = "Finding " .. status.Name .. string.rep(".", dots) .. "\n" .. status.Count .. "/" .. (status.Mode == "FFA" and status.Max or status.Needed) .. " players"
-	if status.StartsIn then
+	if status.BotIn then
+		text = "Finding " .. status.Name .. string.rep(".", dots) .. "\nNo one yet: a bot joins in " .. status.BotIn .. "s"
+	elseif status.StartsIn then
 		text = status.Name .. " starts in " .. status.StartsIn .. "!\n" .. status.Count .. "/" .. status.Max .. " players"
 	end
 	queueText.Text = text

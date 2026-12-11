@@ -34,6 +34,18 @@ local Config = {
 		Practice = { Name = "Practice", Players = 1, Solo = true },
 		Daily = { Name = "Daily Puzzle", Players = 1, Solo = true },
 	},
+	-- Bot opponents (1v1 only): if nobody else sits at your 1v1 table for JoinAfter seconds, a bot joins.
+	-- Aim = how sloppy its guesses are (bigger = more guesses). Common = how often it guesses an everyday
+	-- word (the rest of the time any dictionary word). Tested on 1500 puzzles each: the Easy bot averages
+	-- about 15 guesses (a bit worse than a 13-14 guess player) and the Hard bot about 12.5 (a bit better).
+	-- ThinkMin/ThinkMax = seconds it takes per guess. Games against a bot pay RewardScale x the coins and
+	-- XP, don't change your 1v1 rating, and don't count on the Wins leaderboard (so bots can't be farmed).
+	Bot = {
+		JoinAfter = 20,
+		Easy = { Aim = 0.62, Common = 0, ThinkMin = 7, ThinkMax = 12 },
+		Hard = { Aim = 0.28, Common = 0.5, ThinkMin = 6, ThinkMax = 11 },
+		RewardScale = 0.5,
+	},
 	MatchStartDelay = 4, -- seconds of "3, 2, 1" in the arena before the first guess
 	ResultsTime = 10, -- seconds on the results screen before going back to the lobby
 	UnsolvedGuessPenalty = 30, -- 2v2: a teammate who doesn't solve counts as this many guesses

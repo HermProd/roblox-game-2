@@ -5,6 +5,7 @@
 --
 -- Every lobby table has its own queue ("Duel:Easy:3"), so the people sitting at a table play each other.
 -- Queueing from the PLAY menu ("Duel:Easy") puts you at a table where someone is already waiting.
+-- 1v1: if you're alone in a queue for Config.Bot.JoinAfter seconds, a bot joins (with a countdown).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -13,6 +14,7 @@ local Server = script.Parent
 local Match = require(Server.Match)
 local Arena = require(Server.Arena)
 local Remotes = require(Server.Remotes)
+local Bot = require(Server.Bot)
 
 local Matchmaking = {}
 
@@ -27,6 +29,12 @@ local queuedIn = {} -- [player] = queue key ("FFA:Hard")
 local sideOf = {} -- [player] = 1 or 2: the team of the 2v2 chair they sat in (nil from the menu)
 local ffaCountdownStarted = {} -- [queue key] = when the Free For All countdown started
 local startedAt = {} -- [queue key] = when its last match started (the lobby tables show "MATCH STARTING!")
+local botWaitStarted = {} -- [1v1 queue key] = when its one player started waiting alone (a bot joins after JoinAfter)
+
+local function botIn(key)
+	local since = botWaitStarted[key]
+	return since and math.max(0, math.ceil(Config.Bot.JoinAfter - (os.clock() - since))) or nil
+end
 
 local function split(key)
 	return string.match(key, "^(%a+):(%a+)")
@@ -103,9 +111,11 @@ local function start(key, players)
 	local mode, difficulty = split(key)
 	startedAt[key] = os.clock()
 	for _, player in players do
-		removeFrom(queues[key], player)
-		queuedIn[player] = nil
-		Remotes.QueueStatus:FireClient(player, nil)
+		if not Bot.Is(player) then
+			removeFrom(queues[key], player)
+			queuedIn[player] = nil
+			Remotes.QueueStatus:FireClient(player, nil)
+		end
 	end
 	local teams = nil
 	if mode == "Teams" then
@@ -180,7 +190,7 @@ local function tick()
 		end
 	end
 	for key, list in queues do
-		local mode = split(key)
+		local mode, difficulty = split(key)
 		local info = Config.Modes[mode]
 		if mode == "FFA" then
 			if #list >= info.Players then
@@ -198,6 +208,28 @@ local function tick()
 		else
 			while #list >= info.Players do
 				start(key, take(list, info.Players))
+			end
+			-- 1v1 with nobody to play: a bot takes the empty seat after the countdown
+			if mode == "Duel" and #list == 1 then
+				botWaitStarted[key] = botWaitStarted[key] or os.clock()
+				if os.clock() - botWaitStarted[key] >= Config.Bot.JoinAfter then
+					botWaitStarted[key] = nil
+					-- (someone else waiting alone at another table of the same kind? play them instead of a bot)
+					local base = mode .. ":" .. difficulty
+					local partner = nil
+					for otherKey, other in queues do
+						if otherKey ~= key and #other == 1 and (otherKey == base or string.sub(otherKey, 1, #base + 1) == base .. ":") then
+							partner = other[1]
+							removeFrom(other, partner)
+							queuedIn[partner] = nil
+							botWaitStarted[otherKey] = nil
+							break
+						end
+					end
+					start(key, { list[1], partner or Bot.New() })
+				end
+			else
+				botWaitStarted[key] = nil
 			end
 		end
 	end
@@ -218,6 +250,7 @@ local function tick()
 				Needed = mode == "FFA" and info.MinPlayers or info.Players,
 				Max = info.Players,
 				StartsIn = startsIn,
+				BotIn = botIn(key),
 			})
 		end
 	end
@@ -240,6 +273,7 @@ function Matchmaking.Status(mode, difficulty, tableId)
 		Needed = mode == "FFA" and info.MinPlayers or info.Players,
 		Max = info.Players,
 		StartsIn = startsIn,
+		BotIn = botIn(key),
 		Starting = startedAt[key] ~= nil and os.clock() - startedAt[key] < 5,
 	}
 end

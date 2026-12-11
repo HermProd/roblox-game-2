@@ -10,6 +10,7 @@ local Dictionary = require(Server.Dictionary)
 local Puzzle = require(Server.Puzzle)
 local PlayerData = require(Server.PlayerData)
 local Remotes = require(Server.Remotes)
+local Bot = require(Server.Bot)
 
 local Match = {}
 Match.__index = Match
@@ -103,6 +104,7 @@ function Match.new(mode, players, options)
 		Difficulty = options.Difficulty or "Normal",
 		Ended = false,
 		TimeLimit = info.TimeLimit,
+		VsBot = false, -- a bot is playing (smaller rewards, no rating, no leaderboard)
 	}, Match)
 
 	local delay = self.Arena and Config.MatchStartDelay or 0
@@ -124,6 +126,9 @@ function Match.new(mode, players, options)
 		}
 		self.States[player] = state
 		active[player] = self
+		if Bot.Is(player) then
+			self.VsBot = true
+		end
 	end
 
 	-- Daily: carry on where they left off (if they left mid-puzzle), clock included
@@ -149,6 +154,9 @@ function Match.new(mode, players, options)
 		table.insert(roster, { UserId = state.UserId, Name = state.Name, Team = state.Team })
 	end
 	for _, state in self.States do
+		if Bot.Is(state.Player) then
+			continue -- (bots have no screen)
+		end
 		Remotes.MatchStart:FireClient(state.Player, {
 			Id = self.Id,
 			Mode = mode,
@@ -173,6 +181,13 @@ function Match.new(mode, players, options)
 	if self.Arena then
 		for _, state in self.States do
 			self.Arena:Update(state.Player, publicState(state))
+		end
+	end
+
+	-- bots start "thinking" (they wait for the 3, 2, 1 like everyone else)
+	for player in self.States do
+		if Bot.Is(player) then
+			task.spawn(Bot.Play, self, player)
 		end
 	end
 
@@ -205,6 +220,18 @@ function Match:CheckEnd()
 	end
 	if #stillPlaying == 0 then
 		return self:Finish()
+	end
+	-- against a bot: once no real player is still playing or has solved, there's nobody left to play for
+	if self.VsBot then
+		local humanLeft = false
+		for _, state in self.States do
+			if not Bot.Is(state.Player) and (state.Round.Solved or (not state.Gone and not state.GaveUp)) then
+				humanLeft = true
+			end
+		end
+		if not humanLeft then
+			return self:Finish()
+		end
 	end
 	-- 1v1: once the other player can't beat the solver (even tying on guesses loses on time), it's over
 	if self.Mode == "Duel" and bestSolved < math.huge then
@@ -386,9 +413,14 @@ local function recordGame(self, state, won, place, solverRank, solverCount)
 			data.BestGuesses = state.Round.Count
 		end
 	end
+	if self.VsBot then
+		-- (bot games pay less and don't count on the Wins leaderboard, so bots can't be farmed)
+		coins = math.floor(coins * Config.Bot.RewardScale + 0.5)
+		xp = math.floor(xp * Config.Bot.RewardScale + 0.5)
+	end
 	coins = PlayerData.AddEarnedCoins(state.Player, coins)
 	PlayerData.AddXP(state.Player, xp)
-	if won and hooks.OnWin then
+	if won and hooks.OnWin and not self.VsBot then
 		task.spawn(hooks.OnWin, state.Player, data)
 	end
 	return coins, xp
@@ -537,7 +569,7 @@ function Match:Finish()
 				solverRank[state] = solverCount
 			end
 		end
-		if self.Info.Ranked and #standings == 2 then
+		if self.Info.Ranked and #standings == 2 and not self.VsBot then
 			local a, b = standings[1], standings[2]
 			if results[a].Won then
 				ratingChange = rate(a, b)
@@ -551,7 +583,7 @@ function Match:Finish()
 				results[state].Coins, results[state].XP = coins, xp
 			end
 		end
-		if hooks.OnWinner then
+		if hooks.OnWinner and not self.VsBot then
 			local winners = {}
 			for _, state in standings do
 				if results[state].Won then

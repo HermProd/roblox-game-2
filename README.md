@@ -8,7 +8,7 @@ them; it then replaces the word on its side, closing in on the secret word. Fewe
 ## What's in the game right now
 
 - **Dictionary**: 111,402 English words (SCOWL), kept on the server only. Answers come from about 11,700 common words.
-- **Modes**: 1v1 Duel (ranked), 2v2 Teams, Free For All (2-8 players), Practice, Daily Puzzle (same for everyone, once a day, with streaks and a share button).
+- **Modes**: 1v1 Duel (ranked; if nobody else sits at your table within 20 seconds, a bot joins after a countdown: the Easy bot averages about 15 guesses, the Hard bot about 12.5; bot games pay half and don't change rating or the Wins leaderboard, tune in `Config.Bot`), 2v2 Teams, Free For All (2-8 players), Practice, Daily Puzzle (same for everyone, once a day, with streaks and a share button).
 - **Difficulties**: Practice has Easy/Normal/Hard; the Daily and the online modes have Easy and Hard (separate Daily puzzles, streaks and leaderboards; online players are matched by difficulty). Easy uses only the most common everyday words.
 - **Lobby** (Mountain River Park): flat grass, a river with flat wooden bridges, mountains, a three-tier fountain in the plaza. Daily Puzzle and Practice booths with a window per difficulty (starts the game straight away). Matchmaking tables right by the plaza, each with its own queue (sit in a chair to queue, get up to leave; 2v2 teams follow the blue/red chairs): 1V1 (5 Easy, 5 Hard), 2V2 (3 Easy, 3 Hard), Free For All (2 Easy, 2 Hard). Leaderboards, Word of the Day and the daily login gift by the spawn.
 - **Arena**: booths with each player's name, guess count and progress, a standings screen, a start countdown.

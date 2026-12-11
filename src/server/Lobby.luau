@@ -577,6 +577,8 @@ local function updateStations(hooks)
 			local state, text
 			if info.Starting then
 				state, text = "Starting", "MATCH STARTING!"
+			elseif info.BotIn then
+				state, text = "Filling", "1/2 · bot joins in " .. info.BotIn .. "s"
 			elseif info.StartsIn then
 				state, text = "Filling", info.Count .. "/" .. info.Max .. " · starts in " .. info.StartsIn
 			elseif info.Count > 0 then
