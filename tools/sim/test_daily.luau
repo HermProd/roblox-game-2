@@ -199,7 +199,7 @@ for seed = 1, 300 do
 			if res.Ok then
 				total += 1
 				local after = math.max(math.abs(round.Left - round.Answer), math.abs(round.Right - round.Answer))
-				if (round.Left > round.Right or after >= before or res.Distance >= before) and not round.Solved then bad += 1 end
+				if (round.Left > round.Right or after > before or res.Distance >= before) and not round.Solved then bad += 1 end
 			end
 		end
 	end

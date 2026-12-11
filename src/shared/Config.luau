@@ -10,7 +10,8 @@ local Config = {
 	-- Puzzle difficulty. Pool = which secret words can come up (Easy = only the most common everyday words,
 	-- Hard = rarer words too). Min/Max = how far (in dictionary words) each starting word is from the answer.
 	Difficulty = {
-		Easy = { Pool = "Easy", Min = 300, Max = 2000 },
+		-- Easy: short everyday secret words (4-6 letters), close starting words, and you see how many letters it has
+		Easy = { Pool = "Easy", Min = 80, Max = 400, MaxLetters = 6, ShowLength = true },
 		Normal = { Pool = "Normal", Min = 1000, Max = 6000 },
 		Hard = { Pool = "Hard", Min = 4000, Max = 20000 },
 	},

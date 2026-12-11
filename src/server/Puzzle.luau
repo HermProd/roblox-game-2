@@ -45,6 +45,9 @@ function Puzzle.Generate(seed, difficulty)
 	local rng = Random.new(seed)
 	for _ = 1, 200 do
 		local answer = pool[rng:NextInteger(1, #pool)]
+		while gaps.MaxLetters and #Dictionary.WordAt(answer) > gaps.MaxLetters do
+			answer = pool[rng:NextInteger(1, #pool)] -- (Easy: short words only)
+		end
 		local left = atOrBelow(pool, answer - rng:NextInteger(gaps.Min, gaps.Max))
 		local right = atOrAbove(pool, answer + rng:NextInteger(gaps.Min, gaps.Max))
 		if left and right and left < answer and answer < right then

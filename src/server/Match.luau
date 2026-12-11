@@ -281,9 +281,10 @@ function Match:DailyProgress(data)
 	return record.InProgress
 end
 
--- What the player sees of the answer after buying hints: "S _ _ _ _" (nil = no hints yet)
+-- What the player sees of the answer: "S _ _ _ _" after a hint, "_ _ _ _ _" on Easy (nil = nothing)
 function Match:HintPattern(state)
-	if state.Hints <= 0 then
+	local showLength = (Config.Difficulty[self.Difficulty] or {}).ShowLength
+	if state.Hints <= 0 and not showLength then
 		return nil
 	end
 	local answer = word(self.Puzzle.Answer)
