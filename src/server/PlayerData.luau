@@ -15,6 +15,11 @@ pcall(function()
 end)
 
 local profiles = {} -- [player] = data
+local questSummary = nil -- set by Main (Quests.Summary): what goes on the Quests screen
+
+function PlayerData.SetQuestSummary(fn)
+	questSummary = fn
+end
 local canSave = {} -- [player] = true once their save loaded fine (never overwrite a save we couldn't read)
 local warned = false
 
@@ -43,6 +48,8 @@ local function newData()
 		Inventory = {}, -- chair skins owned: { [skinId] = true }
 		Equipped = { Chair = Crates.Default },
 		TutorialDone = false, -- the first-time arrow to the Daily Puzzle booth
+		Quests = { Day = -1, List = {} }, -- today's daily quests (see Quests.luau)
+		WeeklyPrize = -1, -- the last week whose weekly-board prize they got
 		Receipts = {}, -- the last Robux purchase IDs we gave coins for (so a purchase never pays twice)
 	}
 end
@@ -197,6 +204,10 @@ function PlayerData.Send(player)
 	end
 	local day = today()
 	local wins = data.Wins
+	local quests, questsReset = nil, nil
+	if questSummary then
+		quests, questsReset = questSummary(player, data)
+	end
 	Remotes.Profile:FireClient(player, {
 		Coins = data.Coins,
 		Level = data.Level,
@@ -223,6 +234,8 @@ function PlayerData.Send(player)
 		TutorialDone = data.TutorialDone,
 		Skins = data.Inventory,
 		ChairSkin = data.Equipped.Chair,
+		Quests = quests,
+		QuestsReset = questsReset,
 	})
 	-- what other players see over your head
 	player:SetAttribute("Level", data.Level)

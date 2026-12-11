@@ -17,7 +17,7 @@ Match.__index = Match
 
 local active = {} -- [player] = the match they're in
 local nextId = 0
-local hooks = {} -- set by Main: OnWin(player, data), OnDaily(player, guesses, seconds), OnWinner(info), Lobby(player)
+local hooks = {} -- set by Main: OnWin(player, data), OnDaily(player, guesses, seconds), OnWinner(info), Lobby(player), OnGameOver(player, result)
 
 function Match.SetHooks(newHooks)
 	hooks = newHooks
@@ -609,6 +609,9 @@ function Match:Finish()
 		local data = PlayerData.Get(state.Player)
 		if not state.Gone and state.Player.Parent then
 			local mine = results[state]
+			if hooks.OnGameOver then
+				hooks.OnGameOver(state.Player, { Mode = self.Mode, Difficulty = self.Difficulty, Won = mine.Won, Solved = state.Round.Solved, Guesses = state.Round.Count })
+			end
 			local share = nil
 			if self.Daily then
 				share = data and PlayerData.DailyRecord(data, self.Difficulty).Today

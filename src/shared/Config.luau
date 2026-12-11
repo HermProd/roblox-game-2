@@ -67,6 +67,31 @@ local Config = {
 	StartingCoins = 100, -- new players start with this many coins
 	HintCost = 50, -- coins per hint in the Daily Puzzle (free in Practice, none online). Each hint shows one more letter of the secret word.
 
+	-- Daily Puzzle streak reminders (Roblox notifications; see src/server/Reminders.luau for the setup).
+	-- StreakMessageId = the Asset ID of your notification string from the Creator Dashboard ("" = off).
+	-- Sent HoursBeforeReset hours before the streak would break (the Daily resets at midnight UTC), only
+	-- for streaks of MinStreak days or more.
+	Notifications = {
+		StreakMessageId = "",
+		HoursBeforeReset = 6,
+		MinStreak = 2,
+	},
+
+	-- Daily quests: each player gets 3 of these each day (new ones at midnight UTC). Target = how many times,
+	-- Coins = the reward. Add, remove or change them freely (Id must match one the server knows:
+	-- PlayOnline, WinOnline, SolveDaily, SolvePractice, SolveAny, SolveHard, FewGuesses).
+	Quests = {
+		{ Id = "PlayOnline", Text = "Play 3 online matches", Target = 3, Coins = 60 },
+		{ Id = "WinOnline", Text = "Win 2 online matches", Target = 2, Coins = 100 },
+		{ Id = "SolveDaily", Text = "Solve a Daily Puzzle", Target = 1, Coins = 50 },
+		{ Id = "SolvePractice", Text = "Solve 3 Practice puzzles", Target = 3, Coins = 40 },
+		{ Id = "SolveAny", Text = "Solve 5 puzzles (any mode)", Target = 5, Coins = 80 },
+		{ Id = "SolveHard", Text = "Solve a Hard puzzle", Target = 1, Coins = 60 },
+		{ Id = "FewGuesses", Text = "Solve a puzzle in 12 guesses or fewer", Target = 1, Coins = 70 },
+	},
+
+	-- Coins for finishing 1st / 2nd / 3rd on the weekly Wins board (paid the next time they join after Monday 00:00 UTC)
+	WeeklyPrizes = { 1000, 600, 300 },
 	-- Coins for logging in on consecutive days (day 7 and after: the last one)
 	LoginRewards = { 25, 35, 50, 65, 80, 100, 150 },
 
@@ -108,6 +133,23 @@ local Config = {
 		BigWin = "rbxasset://sounds/victory.wav", -- an Epic/Legendary prize
 	},
 
+	-- Game sound effects. Id = the sound (Roblox's built-in ones for now: for nicer ones, find sounds in the
+	-- Creator Store (Toolbox > Audio) and paste their IDs like "rbxassetid://123456"), Volume 0-1, Pitch = speed
+	-- (higher = higher sound). Several share one sound at different pitches so they still sound different.
+	GameSounds = {
+		Click = { Id = "rbxasset://sounds/clickfast.wav", Volume = 0.35, Pitch = 1.1 }, -- any button
+		Closer = { Id = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.5, Pitch = 1.35 }, -- your best guess yet
+		Farther = { Id = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.4, Pitch = 0.75 }, -- not your best guess
+		Wrong = { Id = "rbxasset://sounds/swoosh.wav", Volume = 0.45, Pitch = 0.7 }, -- a word that doesn't count
+		Solve = { Id = "rbxasset://sounds/victory.wav", Volume = 0.6, Pitch = 1 }, -- you found the secret word
+		Win = { Id = "rbxasset://sounds/victory.wav", Volume = 0.7, Pitch = 1.1 }, -- you won the match
+		Lose = { Id = "rbxasset://sounds/swoosh.wav", Volume = 0.5, Pitch = 0.5 }, -- you lost the match
+		Tick = { Id = "rbxasset://sounds/clickfast.wav", Volume = 0.6, Pitch = 0.8 }, -- "3, 2, 1" and the last 10 seconds
+		Go = { Id = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.6, Pitch = 1.6 }, -- "GO!"
+		OtherSolved = { Id = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.45, Pitch = 1 }, -- an opponent solved it
+		Quest = { Id = "rbxasset://sounds/victory.wav", Volume = 0.55, Pitch = 1.3 }, -- a daily quest is done
+	},
+
 	-- Store crate pictures (rendered in Blender: assets/crate-tier1/2/3.png). Upload each in Studio
 	-- (View > Asset Manager > Images > Bulk Import, then right-click > Copy ID) and paste it here like
 	-- "rbxassetid://123456". Empty = the drawn crates are used instead.
@@ -118,6 +160,7 @@ local Config = {
 		Items = "",
 		Stats = "",
 		Daily = "",
+		Quests = "", -- (no Blender picture yet: shows the 📜 emoji)
 	},
 	CrateImages = {
 		Tier1 = "",

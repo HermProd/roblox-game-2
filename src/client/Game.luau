@@ -7,6 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local TextService = game:GetService("TextService")
 local RunService = game:GetService("RunService")
 
+local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Config"))
 local UI = require(script.Parent.UI)
 local Net = require(script.Parent.Net)
 local Notify = require(script.Parent.Notify)
@@ -199,6 +200,12 @@ local function updateRow(info)
 	if not r then
 		return
 	end
+	if info.Solved and not r.Solved then
+		r.Solved = true
+		if info.UserId ~= player.UserId then
+			UI.Sound("OtherSolved")
+		end
+	end
 	r.Count.Text = info.Solved and "✓" .. info.Count or tostring(info.Count)
 	r.Count.TextColor3 = info.Solved and C.Green or (info.GaveUp or info.Gone) and C.Grey or C.Blue
 	UI.Tween(r.Bar, 0.4, { Size = UDim2.fromScale(info.Progress or 0, 1) })
@@ -322,9 +329,18 @@ local function submit()
 	end
 	if not result.Ok then
 		setError(result.Error)
+		UI.Sound("Wrong")
 		return
 	end
 	setError(nil)
+	-- a higher "ding" for your best guess so far, a lower one otherwise
+	if result.Solved then
+		UI.Sound("Solve")
+	elseif not best or result.Distance < best.Distance then
+		UI.Sound("Closer", 1 + math.min(#current.Log, 12) * 0.03) -- (gets a little higher as you close in)
+	else
+		UI.Sound("Farther")
+	end
 	box.Text = ""
 	current.Count = result.Count
 	countLabel.Text = result.Count .. (result.Count == 1 and " guess" or " guesses")
@@ -468,12 +484,14 @@ RunService.Heartbeat:Connect(function()
 	if now < current.StartAt then
 		local left = math.ceil(current.StartAt - now)
 		if countdownLabel.Text ~= tostring(left) then
+			UI.Sound("Tick")
 			countdownLabel.Text = tostring(left)
 			countdownLabel.Visible = true
 			UI.PopIn(countdownLabel)
 		end
 	elseif countdownLabel.Visible and countdownLabel.Text ~= "GO!" then
 		countdownLabel.Text = "GO!"
+		UI.Sound("Go")
 		UI.PopIn(countdownLabel)
 		if not UI.IsTouch() and not UI.IsGamepad() then
 			box:CaptureFocus()
@@ -487,6 +505,12 @@ RunService.Heartbeat:Connect(function()
 		local left = current.TimeLimit - played
 		timerLabel.Text = UI.FormatTime(left)
 		timerLabel.TextColor3 = left <= 30 and C.Red or C.Blue
+		-- tick-tock for the last 10 seconds
+		local second = math.ceil(left)
+		if second <= 10 and second > 0 and second ~= current.LastTick and not current.Done then
+			current.LastTick = second
+			UI.Sound("Tick", 1.2)
+		end
 	else
 		timerLabel.Text = UI.FormatTime(played)
 	end
@@ -701,6 +725,29 @@ Net.MatchEnd.OnClientEvent:Connect(function(info)
 		title, color = "DEFEAT", C.Red
 	end
 	resultTitle.Text, resultTitle.TextColor3 = title, color
+	-- solved a Daily: offer Roblox's "turn on notifications" prompt, so we can remind them before their streak breaks
+	-- (Roblox only shows it to 13+ players who haven't turned them on or seen it in the last 30 days)
+	if info.Daily and info.Solved and Config.Notifications and Config.Notifications.StreakMessageId ~= "" then
+		task.delay(3, function()
+			local ok, service = pcall(game.GetService, game, "ExperienceNotificationService")
+			if not ok or not service then
+				return
+			end
+			local canOk, canPrompt = pcall(function()
+				return service:CanPromptOptInAsync()
+			end)
+			if canOk and canPrompt then
+				pcall(function()
+					service:PromptOptIn()
+				end)
+			end
+		end)
+	end
+	if not info.Solo and info.Won then
+		UI.Sound("Win")
+	elseif not info.Won and not (info.Solo and info.Solved) then
+		UI.Sound("Lose")
+	end
 	answerLabel.Text = "The word was " .. tostring(info.Answer)
 	if info.Solved then
 		local hints = info.Share and info.Share.Hints or 0

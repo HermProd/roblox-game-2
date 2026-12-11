@@ -44,10 +44,10 @@ local xpText = UI.Label({ Text = "", Size = UDim2.fromScale(1, 1), TextColor3 = 
 UI.TextStroke(xpText, 1.5)
 
 -- ===== Side buttons =====
-local playMenu, statsPanel -- (made below)
+local playMenu, statsPanel, questsPanel -- (made below)
 local function toggle(panel)
 	local open = not panel.Visible
-	playMenu.Visible, statsPanel.Visible = false, false
+	playMenu.Visible, statsPanel.Visible, questsPanel.Visible = false, false, false
 	Shop.Close()
 	Admin.Close()
 	Rewards.Close()
@@ -69,14 +69,14 @@ UI.Button({
 }, function()
 	toggle(playMenu)
 end)
--- Shop, Items, Stats and Daily: a column of four glossy 3D cartoon objects down the left side (rendered in Blender, see
+-- Shop, Items, Stats, Daily and Quests: a column of five glossy 3D cartoon objects down the left side (rendered in Blender, see
 -- tools/blender/render_icons.py), each floating over a soft shadow with its name on a dark navy nameplate.
 -- They feel alive: each one gently sways and bobs (out of step with the others), hops now and then, and
 -- has a couple of small twinkling sparkles. Pointing at one smoothly grows it, tilts it and lights up a
 -- glow behind it; clicking makes it bounce. The Daily one wiggles while a reward is waiting.
 local NAVY_EDGE = Color3.fromRGB(10, 8, 26)
-local BUTTON_W, BUTTON_H, GAP = 86, 104, 4
-local COLUMN_X, COLUMN_Y = 16, 196
+local BUTTON_W, BUTTON_H, GAP = 86, 98, 2 -- (five buttons: Shop, Items, Stats, Daily, Quests)
+local COLUMN_X, COLUMN_Y = 16, 194
 local iconCount = 0
 local tiles = {} -- { Icon, Home, Shadow, Glow, Sparkles, Phase, Wiggle, Hover, Lit }
 local function iconButton(name, emoji, caption, onClick, imageKey)
@@ -96,7 +96,7 @@ local function iconButton(name, emoji, caption, onClick, imageKey)
 		end
 	end
 	-- soft shadow under the object, so it looks like it floats above the world (two layers = soft edge)
-	local shadow = UI.Make("Frame", { BackgroundColor3 = NAVY_EDGE, BackgroundTransparency = 0.72, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 78), Size = UDim2.fromOffset(66, 16), Parent = button })
+	local shadow = UI.Make("Frame", { BackgroundColor3 = NAVY_EDGE, BackgroundTransparency = 0.72, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 73), Size = UDim2.fromOffset(66, 16), Parent = button })
 	UI.Corner(shadow, 8)
 	local shadowCore = UI.Make("Frame", { BackgroundColor3 = NAVY_EDGE, BackgroundTransparency = 0.55, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -18, 1, -6), Parent = shadow })
 	UI.Corner(shadowCore, 6)
@@ -186,13 +186,13 @@ task.spawn(function()
 	end
 end)
 local function openShop(tab)
-	playMenu.Visible, statsPanel.Visible = false, false
+	playMenu.Visible, statsPanel.Visible, questsPanel.Visible = false, false, false
 	Admin.Close()
 	Rewards.Close()
 	Shop.Open(tab)
 end
 Admin.Init(hud, function()
-	playMenu.Visible, statsPanel.Visible = false, false
+	playMenu.Visible, statsPanel.Visible, questsPanel.Visible = false, false, false
 	Shop.Close()
 	Rewards.Close()
 end)
@@ -207,7 +207,7 @@ iconButton("StatsIcon", "⭐", "Stats", function()
 	toggle(statsPanel)
 end, "Stats")
 local giftButton, giftTile = iconButton("GiftIcon", "📅", "Daily", function()
-	playMenu.Visible, statsPanel.Visible = false, false
+	playMenu.Visible, statsPanel.Visible, questsPanel.Visible = false, false, false
 	Shop.Close()
 	Admin.Close()
 	Rewards.Open()
@@ -217,6 +217,15 @@ local giftBadge = UI.Make("Frame", { BackgroundColor3 = C.Red, AnchorPoint = Vec
 UI.Corner(giftBadge, 14)
 UI.Stroke(giftBadge, 3)
 UI.Label({ Text = "!", Size = UDim2.fromScale(1, 1), TextColor3 = C.White, ZIndex = 6, Parent = giftBadge })
+local questButton, questTile = iconButton("QuestsIcon", "📜", "Quests", function()
+	Rewards.Close()
+	toggle(questsPanel)
+end, "Quests")
+-- the number of finished quests waiting to be claimed
+local questBadge = UI.Make("Frame", { BackgroundColor3 = C.Red, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(BUTTON_W - 10, 8), Size = UDim2.fromOffset(26, 26), Visible = false, ZIndex = 6, Parent = questButton })
+UI.Corner(questBadge, 14)
+UI.Stroke(questBadge, 3)
+local questBadgeText = UI.Label({ Text = "1", Size = UDim2.fromScale(1, 1), TextColor3 = C.White, ZIndex = 6, Parent = questBadge })
 
 local padHint = UI.Label({
 	Text = "Press Y to play",
@@ -341,6 +350,99 @@ for i, name in statNames do
 	statRow(i, name)
 end
 
+-- ===== Daily quests =====
+questsPanel = UI.Panel({
+	Name = "Quests",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromOffset(600, 440),
+	Visible = false,
+	ZIndex = 10,
+	Parent = UI.Root,
+})
+UI.Label({ Text = "📜 DAILY QUESTS", Position = UDim2.fromOffset(0, 12), Size = UDim2.new(1, 0, 0, 44), ZIndex = 11, Parent = questsPanel })
+UI.Button({ Name = "CloseQuests", Text = "X", Color = C.Red, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 12), Size = UDim2.fromOffset(44, 44), ZIndex = 11, Parent = questsPanel }, function()
+	toggle(questsPanel)
+end)
+local questReset = UI.Label({ Text = "", Position = UDim2.fromOffset(0, 58), Size = UDim2.new(1, 0, 0, 24), TextColor3 = C.Grey, ZIndex = 11, Parent = questsPanel })
+local questRows = {}
+for i = 1, 3 do
+	local row = UI.Make("Frame", { Name = "Quest" .. i, BackgroundColor3 = C.PanelDark, Position = UDim2.fromOffset(20, 92 + (i - 1) * 112), Size = UDim2.new(1, -40, 0, 100), ZIndex = 11, Parent = questsPanel })
+	UI.Corner(row, 14)
+	UI.Stroke(row, 3)
+	local text = UI.Label({ Text = "", Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -200, 0, 32), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 12, Parent = row })
+	local barBack = UI.Make("Frame", { BackgroundColor3 = C.White, Position = UDim2.fromOffset(16, 54), Size = UDim2.new(1, -200, 0, 26), ZIndex = 12, Parent = row })
+	UI.Corner(barBack, 13)
+	UI.Stroke(barBack, 2)
+	local bar = UI.Make("Frame", { BackgroundColor3 = C.Green, Size = UDim2.fromScale(0, 1), ZIndex = 13, Parent = barBack })
+	UI.Corner(bar, 13)
+	local count = UI.Label({ Text = "", Size = UDim2.fromScale(1, 1), TextColor3 = C.White, ZIndex = 14, Parent = barBack })
+	UI.TextStroke(count, 2)
+	local claim = UI.Button({ Name = i == 1 and "First" or ("Claim" .. i), Text = "", Color = C.Grey, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(160, 64), ZIndex = 12, Parent = row }, function()
+		local result = Net.Ask("ClaimQuest", i)
+		if result.Ok then
+			UI.Sound("Quest")
+			Notify.Toast("+" .. result.Coins .. " coins!", "gold")
+		elseif result.Error then
+			Notify.Toast(result.Error, "info")
+		end
+	end)
+	questRows[i] = { Row = row, Text = text, Bar = bar, Count = count, Claim = claim }
+end
+
+local questDone = {} -- [quest text] = whether it was finished last time we looked (plays the "quest done" sound once)
+local questResetAt = nil
+local function refreshQuests(p)
+	local list = p and p.Quests
+	if not list then
+		return
+	end
+	local waiting = 0
+	for i, r in questRows do
+		local q = list[i]
+		r.Row.Visible = q ~= nil
+		if q then
+			r.Text.Text = q.Text
+			r.Bar.Size = UDim2.fromScale(q.Target > 0 and q.Progress / q.Target or 0, 1)
+			r.Bar.BackgroundColor3 = q.Done and C.Gold or C.Green
+			r.Count.Text = q.Progress .. " / " .. q.Target
+			if q.Claimed then
+				r.Claim.Text, r.Claim.BackgroundColor3 = "✓ CLAIMED", C.Grey
+			elseif q.Done then
+				r.Claim.Text, r.Claim.BackgroundColor3 = "CLAIM " .. q.Coins, C.Green
+				waiting += 1
+			else
+				r.Claim.Text, r.Claim.BackgroundColor3 = "🪙 " .. q.Coins, C.Blue
+			end
+			if q.Done and not q.Claimed and questDone[q.Text] == false then
+				UI.Sound("Quest") -- (it just got finished)
+			end
+			questDone[q.Text] = q.Done
+		end
+	end
+	questBadge.Visible = waiting > 0
+	questBadgeText.Text = tostring(waiting)
+	questTile.Wiggle = waiting > 0
+	if p.QuestsReset then
+		questResetAt = os.clock() + p.QuestsReset
+	end
+end
+task.spawn(function()
+	while true do
+		if questResetAt then
+			local left = math.max(0, math.floor(questResetAt - os.clock()))
+			questReset.Text = "New quests in " .. string.format("%dh %02dm", left // 3600, (left % 3600) // 60)
+			if left <= 0 then
+				questResetAt = os.clock() + 60
+				Net.Ask("Profile") -- (midnight: get the new ones)
+			end
+		end
+		task.wait(1)
+	end
+end)
+Net.ProfileChanged.Event:Connect(refreshQuests)
+refreshQuests(Net.Data)
+
 -- ===== Matchmaking banner =====
 local queueBar = UI.Panel({
 	Name = "Queue",
@@ -447,8 +549,8 @@ ContextActionService:BindAction("MW_Play", function(_, state)
 	return Enum.ContextActionResult.Pass
 end, false, Enum.KeyCode.ButtonY)
 ContextActionService:BindAction("MW_Close", function(_, state)
-	if state == Enum.UserInputState.Begin and (playMenu.Visible or statsPanel.Visible or Admin.IsOpen()) then
-		playMenu.Visible, statsPanel.Visible = false, false
+	if state == Enum.UserInputState.Begin and (playMenu.Visible or statsPanel.Visible or questsPanel.Visible or Admin.IsOpen()) then
+		playMenu.Visible, statsPanel.Visible, questsPanel.Visible = false, false, false
 		Admin.Close()
 		UI.Deselect()
 		return Enum.ContextActionResult.Sink
@@ -475,7 +577,7 @@ function Menus.SetInGame(value)
 	inGame = value
 	hud.Visible = not value
 	if value then
-		playMenu.Visible, statsPanel.Visible, queueBar.Visible = false, false, false
+		playMenu.Visible, statsPanel.Visible, questsPanel.Visible, queueBar.Visible = false, false, false, false
 		Shop.Close()
 		Admin.Close()
 	end

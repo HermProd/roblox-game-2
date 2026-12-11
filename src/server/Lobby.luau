@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Lighting = game:GetService("Lighting")
 
 local WordOfDay = require(ReplicatedStorage.Shared.WordOfDay)
+local Config = require(ReplicatedStorage.Shared.Config)
 local Crates = require(ReplicatedStorage.Shared.Crates)
 local Leaderboards = require(script.Parent.Leaderboards)
 
@@ -889,13 +890,19 @@ function Lobby.Build(hooks)
 		local spot = Vector3.new(boardX[kind], 0, 104)
 		local panel = board(spot, Vector3.new(spot.X, 0, 0), 22, 20, info[2])
 		local gui = surface(panel, Enum.NormalId.Front, 20)
-		label(gui, { Size = UDim2.new(1, 0, 0.12, 0), Position = UDim2.fromScale(0, 0.02), Text = info[1], TextColor3 = GOLD })
+		local title = label(gui, { Size = UDim2.new(0.96, 0, 0.12, 0), Position = UDim2.fromScale(0.02, 0.02), Text = info[1], TextColor3 = GOLD })
 		local rows = {}
-		for r = 1, 10 do
+		-- (the wins board also shows "this week", with the prizes for the top 3 on the last line)
+		for r = 1, kind == "Wins" and 9 or 10 do
 			rows[r] = label(gui, { Size = UDim2.new(0.92, 0, 0.075, 0), Position = UDim2.new(0.04, 0, 0.16 + (r - 1) * 0.082, 0), Text = "", TextXAlignment = Enum.TextXAlignment.Left })
 		end
 		local empty = label(gui, { Size = UDim2.new(0.9, 0, 0.1, 0), Position = UDim2.fromScale(0.05, 0.45), Text = info[3], TextColor3 = Color3.fromRGB(200, 200, 220) })
-		Leaderboards.AddBoard(kind, rows, empty)
+		local prize = nil
+		if kind == "Wins" then
+			local p = Config.WeeklyPrizes
+			prize = label(gui, { Size = UDim2.new(0.92, 0, 0.075, 0), Position = UDim2.new(0.04, 0, 0.16 + 9 * 0.082, 0), Text = "🏆 Top 3 win " .. p[1] .. " / " .. p[2] .. " / " .. p[3] .. " coins!", TextColor3 = GOLD, Visible = false })
+		end
+		Leaderboards.AddBoard(kind, rows, empty, title, prize)
 	end
 	local wotdSpot = Vector3.new(58, 0, 104)
 	local wotd = board(wotdSpot, Vector3.new(wotdSpot.X, 0, 0), 26, 16, Color3.fromRGB(170, 110, 255))

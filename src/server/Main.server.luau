@@ -14,6 +14,9 @@ local Match = require(Server.Match)
 local Matchmaking = require(Server.Matchmaking)
 local Lobby = require(Server.Lobby)
 local Leaderboards = require(Server.Leaderboards)
+local Quests = require(Server.Quests)
+local Reminders = require(Server.Reminders)
+PlayerData.SetQuestSummary(Quests.Summary)
 local Shop = require(Server.Shop)
 local Purchases = require(Server.Purchases)
 local Crates = require(ReplicatedStorage.Shared.Crates)
@@ -114,6 +117,7 @@ actions.LeaveQueue = function(player)
 	return { Ok = true }
 end
 actions.BuyCrate = Shop.BuyCrate
+actions.ClaimQuest = Quests.Claim
 
 -- ===== Admin tools (only for admins; checked here on the server every time) =====
 local function isAdmin(player)
@@ -284,7 +288,21 @@ local function onPlayerAdded(player)
 		task.spawn(nameplate, player, player.Character)
 	end
 	Purchases.CheckPasses(player) -- (2x Coins / VIP: asks Roblox, turns them on once their data loads)
+	task.spawn(Reminders.PlayerJoined, player) -- (they're back: cancel any streak reminder)
 	PlayerData.Load(player)
+	-- top 3 on last week's Wins board: pay their prize (once)
+	local data = PlayerData.Get(player)
+	if data then
+		local place, week = Leaderboards.LastWeekPlace(player.UserId)
+		if place and week and data.WeeklyPrize ~= week and player.Parent then
+			data.WeeklyPrize = week
+			local coins = Config.WeeklyPrizes[place] or 0
+			PlayerData.AddCoins(player, coins)
+			PlayerData.Send(player)
+			local places = { "1ST", "2ND", "3RD" }
+			Remotes.Announce:FireClient(player, "YOU FINISHED " .. places[place] .. " LAST WEEK!", "+" .. coins .. " coins for the weekly Wins board 🏆")
+		end
+	end
 end
 
 Lobby.Build({
@@ -334,10 +352,12 @@ Match.SetHooks({
 		end
 	end,
 	Lobby = Lobby.SendToLobby,
+	OnGameOver = Quests.Record,
 })
 
 Matchmaking.Start()
 Purchases.Start()
+Reminders.Start()
 Players.PlayerAdded:Connect(onPlayerAdded)
 for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)
@@ -349,6 +369,7 @@ Players.PlayerRemoving:Connect(function(player)
 		match:PlayerLeft(player) -- (counts as a loss in a match; the Daily keeps their guesses)
 	end
 	lastRequests[player] = nil
+	task.spawn(Reminders.PlayerLeft, player) -- (Daily streak reminder for later, if they have a streak)
 	PlayerData.SaveAndRelease(player)
 end)
 game:BindToClose(PlayerData.SaveAll)

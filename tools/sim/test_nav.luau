@@ -86,5 +86,27 @@ local confirm = frame("PurchaseConfirm")
 print("confirmation:", confirm.Visible, find("TextLabel", function(l) return l.Text == "+500 coins!" end) ~= nil)
 named("ConfirmOk").Activated:Fire() SIM.advance(0.3)
 print("confirmation closed:", not confirm.Visible)
+-- Quests: the 5th button opens the quests window; a finished quest can be claimed from it
+local questsPanel = frame("Quests")
+named("QuestsIcon").Activated:Fire() SIM.advance(0.5)
+print("quests open:", questsPanel.Visible, "store closed:", not store.Visible)
+assert(questsPanel.Visible and not store.Visible)
+local qPlayerData = SIM.req(game:GetService("ServerScriptService").Server.PlayerData)
+local qd = qPlayerData.Get(p1)
+qd.Quests.List[2].Progress = 99
+qPlayerData.Send(p1)
+SIM.advance(0.5)
+local claimButton = named("Claim2")
+print("claim button:", claimButton.Text)
+assert(claimButton.Text:find("^CLAIM"), "claim button not ready")
+local badge = 0
+for _, d in named("QuestsIcon"):GetDescendants() do if d.ClassName == "TextLabel" and d.Text == "1" and d.Parent.Visible then badge += 1 end end
+assert(badge == 1, "no badge on the Quests button")
+local before = qd.Coins
+claimButton.Activated:Fire() SIM.advance(0.5)
+print("claimed:", qd.Coins - before, "button:", claimButton.Text)
+assert(qd.Coins > before and claimButton.Text == "✓ CLAIMED")
+named("CloseQuests").Activated:Fire() SIM.advance(0.3)
+assert(not questsPanel.Visible)
 SIM.advance(2)
 print("errors:", ERRORS or 0)

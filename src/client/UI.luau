@@ -3,6 +3,8 @@ local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
+local SoundService = game:GetService("SoundService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local UI = {}
 
@@ -114,6 +116,27 @@ function UI.Label(props)
 end
 
 -- A chunky button that squishes when pressed. Works with mouse, touch and controller.
+-- Plays one of Config.GameSounds (only on this player's device). pitch = extra pitch change (optional).
+local soundObjects = {}
+function UI.Sound(name, pitch)
+	local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+	local info = Config.GameSounds and Config.GameSounds[name]
+	if not info then
+		return
+	end
+	local sound = soundObjects[name]
+	if not sound then
+		sound = Instance.new("Sound")
+		sound.Name = "MW_Sfx_" .. name
+		sound.SoundId = info.Id
+		sound.Volume = info.Volume or 0.5
+		sound.Parent = SoundService
+		soundObjects[name] = sound
+	end
+	sound.PlaybackSpeed = (info.Pitch or 1) * (pitch or 1)
+	pcall(SoundService.PlayLocalSound, SoundService, sound)
+end
+
 function UI.Button(props, onClick)
 	local color = props.Color or C.Blue
 	props.Color = nil
@@ -151,6 +174,7 @@ function UI.Button(props, onClick)
 		UI.Tween(s, 0.12, { Scale = 1 })
 	end)
 	button.Activated:Connect(function()
+		UI.Sound("Click")
 		s.Scale = 0.9
 		UI.Tween(s, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
 		if onClick then

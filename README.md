@@ -21,6 +21,10 @@ them; it then replaces the word on its side, closing in on the secret word. Fewe
 - **Welcome**: the Daily Rewards window pops up when you join; brand-new players get a glowing trail to the Daily Puzzle booth.
 - **Hints**: show the next letter of the secret word. Daily Puzzle: 50 coins each (players start with 100). Practice: free. Not in online matches.
 - **Progression**: coins, XP, levels, titles from level (Word Rookie up to Unbeatable), win streaks, Daily streaks, login streaks, 1v1 rating, stats. Everything is saved with DataStores.
+- **Daily quests** (📜 button): 3 small goals a day (new ones at midnight UTC), claim coins when done. Edit them in `Config.Quests`.
+- **Weekly Wins board**: the lobby wins board switches between this week and all time; the week resets Monday 00:00 UTC and the top 3 get `Config.WeeklyPrizes` coins next time they join. Bot wins don't count.
+- **Sound effects**: guesses (higher ding for your best guess yet), solves, wins/losses, the countdown, the last 10 seconds, buttons and quests. Change them in `Config.GameSounds`.
+- **Daily streak reminders** (Roblox notifications): a few hours before someone's Daily streak would break, they get "Your N-day Daily Puzzle streak ends soon!". Off until set up: (1) Creator Dashboard > your game > Engagement > Notifications > Create a Notification String: `Your {streak}-day Daily Puzzle streak ends soon! Solve today's puzzle to keep it going.`, copy its Asset ID into `Config.Notifications.StreakMessageId`; (2) Studio Toolbox > Creator Store > Models > Packages > "Open Cloud": put the OpenCloud model in ServerScriptService. Roblox needs the game to have 100+ visits, and only sends to players 13+ who turned notifications on (they're asked after solving a Daily).
 - **Controls**: PC: type and press Enter. Phone: GUESS button. Xbox: Y opens PLAY, X types a guess, B closes menus.
 
 ## Not built yet (planned)

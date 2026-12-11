@@ -232,6 +232,36 @@ local function makeStore(name)
 end
 function DataStoreService:GetDataStore(name) return makeStore(name) end
 function DataStoreService:GetOrderedDataStore(name) return makeStore("O_" .. name) end
+local MemoryStoreService = service("MemoryStoreService")
+local sortedMaps = {}
+function MemoryStoreService:GetSortedMap(name)
+	if sortedMaps[name] then return sortedMaps[name] end
+	local items = {} -- [key] = { value, sortKey }
+	local m = { __items = items }
+	function m:SetAsync(k, v, _, sortKey) items[k] = { value = v, sortKey = sortKey } return true end
+	function m:GetAsync(k) local it = items[k] return it and it.value, it and it.sortKey end
+	function m:RemoveAsync(k) items[k] = nil end
+	function m:UpdateAsync(k, f)
+		local it = items[k]
+		local v, sk = f(it and it.value, it and it.sortKey)
+		if v == nil then return it and it.value, it and it.sortKey end
+		items[k] = { value = v, sortKey = sk }
+		return v, sk
+	end
+	function m:GetRangeAsync(_, count, _, upper)
+		local list = {}
+		for k, it in items do
+			if not upper or not upper.sortKey or (it.sortKey or 0) < upper.sortKey then
+				table.insert(list, { key = k, value = it.value, sortKey = it.sortKey })
+			end
+		end
+		table.sort(list, function(a, b) return (a.sortKey or 0) < (b.sortKey or 0) end)
+		while #list > count do table.remove(list) end
+		return list
+	end
+	sortedMaps[name] = m
+	return m
+end
 local UserInputService = service("UserInputService")
 function UserInputService:GetLastInputType() return { Name = LAST_INPUT or "Keyboard" } end
 UserInputService.TouchEnabled = false
