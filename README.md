@@ -2,12 +2,14 @@
 
 A Roblox word game made with Rojo. Two words are shown, and a secret word sits between them in the dictionary.
 Every guess tells you how many dictionary words away you are ("1,204 WORDS AWAY"), never whether you're above or below.
-Your guess replaces whichever shown word is closer to it. Fewest guesses wins; ties go to the faster time.
+Both shown words say how far away they are. A guess only counts if it is closer than at least one of them; it then replaces
+the farther one (the top word is always nearer A, the bottom nearer Z). Fewest guesses wins; ties go to the faster time.
 
 ## What's in the game right now
 
 - **Dictionary**: 111,402 English words (SCOWL), kept on the server only. Answers come from about 11,700 common words.
-- **Modes**: 1v1 Duel (ranked), 2v2 Teams, Free For All (2-8 players), Practice (Easy/Normal/Hard), Daily Puzzle (same for everyone, once a day, with streaks and a share button).
+- **Modes**: 1v1 Duel (ranked), 2v2 Teams, Free For All (2-8 players), Practice, Daily Puzzle (same for everyone, once a day, with streaks and a share button).
+- **Difficulties**: Practice has Easy/Normal/Hard; the Daily and the online modes have Easy and Hard (separate Daily puzzles, streaks and leaderboards; online players are matched by difficulty). Easy uses only the most common everyday words.
 - **Lobby**: studded baseplate, mode pads, leaderboards (most wins, today's Daily), Word of the Day, daily login gift, winner's showcase, benches.
 - **Arena**: booths with each player's name, guess count and progress, a standings screen, a start countdown.
 - **Screens**: coins/level/XP bar, PLAY menu, stats, matchmaking banner, the round screen (word cards, "WORDS AWAY", hot/cold, guess history, players panel, timer, give up), results (placements, coins, XP, rating, confetti).

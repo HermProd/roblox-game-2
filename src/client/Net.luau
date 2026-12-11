@@ -8,7 +8,7 @@ local Net = {
 	ProfileChanged = Instance.new("BindableEvent"),
 }
 
-for _, name in { "Request", "Profile", "QueueStatus", "MatchStart", "Progress", "MatchEnd", "Toast", "Announce" } do
+for _, name in { "Request", "Profile", "QueueStatus", "MatchStart", "Progress", "MatchEnd", "Toast", "Announce", "OpenPlay" } do
 	Net[name] = remotes:WaitForChild(name)
 end
 

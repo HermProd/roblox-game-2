@@ -6,7 +6,7 @@ local Dictionary = {}
 
 local words = nil -- [index] = word
 local indexOf = nil -- [word] = index
-local answerIndices = nil -- sorted dictionary indices of the common words used for answers and starting words
+local answerIndices = nil -- [pool] = sorted dictionary indices of the words used for answers and starting words ("Easy", "Normal", "Hard")
 
 local function load()
 	if words then
@@ -30,15 +30,22 @@ local function load()
 			end
 		end
 	end
+	-- answer pools: Normal = Easy + Normal words, Hard = all three lists
+	local lists = require(script.Answers)
 	answerIndices = {}
-	for _, word in string.split(require(script.Answers), "\n") do
-		local index = indexOf[word]
-		if index then
-			table.insert(answerIndices, index)
+	local pool = {}
+	for _, tier in { "Easy", "Normal", "Hard" } do
+		for _, word in string.split(lists[tier], "\n") do
+			local index = indexOf[word]
+			if index then
+				table.insert(pool, index)
+			end
 		end
+		local sorted = table.clone(pool)
+		table.sort(sorted)
+		answerIndices[tier] = sorted
 	end
-	table.sort(answerIndices)
-	print(string.format("[Middle Word] Dictionary loaded: %d words, %d answer words", #words, #answerIndices))
+	print(string.format("[Middle Word] Dictionary loaded: %d words; answer words: %d easy, %d normal, %d hard", #words, #answerIndices.Easy, #answerIndices.Normal, #answerIndices.Hard))
 end
 
 function Dictionary.Load()
@@ -61,10 +68,10 @@ function Dictionary.WordAt(index)
 	return words[index]
 end
 
--- Sorted dictionary indices of the common words (answers and starting words come from these)
-function Dictionary.AnswerIndices()
+-- Sorted dictionary indices of the words answers and starting words come from ("Easy", "Normal" or "Hard")
+function Dictionary.AnswerIndices(pool)
 	load()
-	return answerIndices
+	return answerIndices[pool or "Normal"] or answerIndices.Normal
 end
 
 return Dictionary

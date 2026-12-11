@@ -7,11 +7,21 @@ local Config = {
 	-- How wide one stud bump is on floors and blocks (smaller = finer pattern). Was 4, now a third of that.
 	StudSize = 4 / 3,
 
-	-- How far (in dictionary words) each starting word is from the answer
+	-- Puzzle difficulty. Pool = which secret words can come up (Easy = only the most common everyday words,
+	-- Hard = rarer words too). Min/Max = how far (in dictionary words) each starting word is from the answer.
 	Difficulty = {
-		Easy = { Min = 400, Max = 2500 },
-		Normal = { Min = 1500, Max = 9000 },
-		Hard = { Min = 6000, Max = 25000 },
+		Easy = { Pool = "Easy", Min = 300, Max = 2000 },
+		Normal = { Pool = "Normal", Min = 1000, Max = 6000 },
+		Hard = { Pool = "Hard", Min = 4000, Max = 20000 },
+	},
+	-- Difficulties you can pick for each mode (Practice has all three; the Daily and online modes have Easy and Hard).
+	-- Online players only get matched with others who picked the same difficulty.
+	ModeDifficulties = {
+		Practice = { "Easy", "Normal", "Hard" },
+		Daily = { "Easy", "Hard" },
+		Duel = { "Easy", "Hard" },
+		Teams = { "Easy", "Hard" },
+		FFA = { "Easy", "Hard" },
 	},
 
 	-- Game modes. Players = how many a match needs (FFA starts with as few as MinPlayers after a countdown).

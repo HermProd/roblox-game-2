@@ -40,8 +40,8 @@ end
 
 -- Returns { Answer, Left, Right } (dictionary indices, Left < Answer < Right)
 function Puzzle.Generate(seed, difficulty)
-	local pool = Dictionary.AnswerIndices()
 	local gaps = Config.Difficulty[difficulty] or Config.Difficulty.Normal
+	local pool = Dictionary.AnswerIndices(gaps.Pool)
 	local rng = Random.new(seed)
 	for _ = 1, 200 do
 		local answer = pool[rng:NextInteger(1, #pool)]
@@ -59,13 +59,15 @@ function Puzzle.Today()
 	return os.time() // 86400
 end
 
-function Puzzle.DailySeed(day)
-	return day * 7919 + 104729
+function Puzzle.DailySeed(day, difficulty)
+	return day * 7919 + 104729 + (difficulty == "Hard" and 500009 or 0)
 end
 
 -- Checks one guess against a player's round. Changes `round` only if the guess counts.
 -- round = { Answer, Left, Right, Used = { [index] = true }, Count, Solved, Log = { {Word, Distance} } }
 -- Returns { Ok = true, Word, Distance, Replaced = "Left"/"Right"/nil, Solved } or { Ok = false, Error }
+-- A guess only counts if it is closer to the answer than at least one of the two shown words; it then
+-- replaces the farther one, and the two words are kept in A-Z order.
 function Puzzle.Guess(round, text)
 	if type(text) ~= "string" then
 		return { Ok = false, Error = "Type a word to guess." }
@@ -91,20 +93,33 @@ function Puzzle.Guess(round, text)
 		return { Ok = false, Error = "You already used " .. string.upper(word) .. "." }
 	end
 
+	local distance = math.abs(index - round.Answer)
+	local leftDistance = math.abs(round.Left - round.Answer)
+	local rightDistance = math.abs(round.Right - round.Answer)
+	-- only guesses closer to the secret word than at least one of the two shown words count
+	-- (a farther guess isn't accepted: it doesn't count as a guess and can be tried again later)
+	if distance >= math.max(leftDistance, rightDistance) then
+		return { Ok = false, Error = string.upper(word) .. " is farther away than both words. Try a word closer to the secret word!" }
+	end
+
 	round.Used[index] = true
 	round.Count += 1
-	local distance = math.abs(index - round.Answer)
 	local replaced = nil
 	if distance == 0 then
 		round.Solved = true
 	else
-		-- the guess replaces whichever starting word is closer to it in the dictionary
-		if math.abs(index - round.Left) <= math.abs(index - round.Right) then
+		-- the guess replaces whichever of the two words is farther from the secret word
+		if leftDistance >= rightDistance then
 			round.Left = index
 			replaced = "Left"
 		else
 			round.Right = index
 			replaced = "Right"
+		end
+		-- keep the two words in A-Z order: the top word is always the one nearer A
+		if round.Left > round.Right then
+			round.Left, round.Right = round.Right, round.Left
+			replaced = replaced == "Left" and "Right" or "Left"
 		end
 	end
 	round.Best = math.min(round.Best or math.huge, distance)

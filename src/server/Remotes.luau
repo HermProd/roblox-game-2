@@ -23,4 +23,5 @@ return {
 	MatchEnd = make("RemoteEvent", "MatchEnd"), -- server -> player: results
 	Toast = make("RemoteEvent", "Toast"), -- server -> player: a short message
 	Announce = make("RemoteEvent", "Announce"), -- server -> player(s): a big message across the screen
+	OpenPlay = make("RemoteEvent", "OpenPlay"), -- server -> player: open the PLAY menu (stepped on a mode pad)
 }

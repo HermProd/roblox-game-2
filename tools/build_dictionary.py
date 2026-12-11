@@ -15,6 +15,8 @@ OUT = os.path.join(ROOT, "src", "server", "Dictionary")
 KINDS = ("english-words", "american-words")
 ALL_SIZES = (10, 20, 35, 40, 50, 55, 60, 70)  # 70 = SCOWL "large"
 COMMON_SIZES = (10, 20, 35)                   # everyday words: answers and starting words
+# Answer tiers by how common a word is (SCOWL size): Easy = the most common words, Hard = all common words
+TIERS = (("Easy", (10,)), ("Normal", (10, 20)), ("Hard", (10, 20, 35)))
 CHUNK = 10000
 
 blocked = {codecs.decode(w.strip(), "rot13") for w in open(os.path.join(ROOT, "tools", "blocklist.rot13.txt")) if w.strip()}
@@ -47,7 +49,14 @@ def is_inflection(w):
                 return True  # stopped, running, bigger
     return False
 
-answers = sorted(w for w in common if 4 <= len(w) <= 9 and not is_inflection(w))
+def answer_words(sizes):
+    return {w for w in load(sizes) if 4 <= len(w) <= 9 and not is_inflection(w)}
+
+tiers, seen = [], set()
+for name, sizes in TIERS:
+    tier = answer_words(sizes)
+    tiers.append((name, sorted(tier - seen)))  # each tier only lists the words the easier tiers don't have
+    seen |= tier
 
 for name in os.listdir(OUT):
     if name.startswith("Words") and name.endswith(".luau"):
@@ -58,5 +67,9 @@ for i in range(0, len(words), CHUNK):
     with open(os.path.join(OUT, f"Words{i // CHUNK + 1:02d}.luau"), "w") as f:
         f.write(header + "return [[\n" + "\n".join(part) + "\n]]\n")
 with open(os.path.join(OUT, "Answers.luau"), "w") as f:
-    f.write(header + "-- Common base words used for secret answers and starting words.\nreturn [[\n" + "\n".join(answers) + "\n]]\n")
-print(f"{len(words)} words in {(len(words) + CHUNK - 1) // CHUNK} chunks, {len(answers)} answer words")
+    f.write(header + "-- Common base words used for secret answers and starting words, by difficulty.\n")
+    f.write("-- Normal also uses the Easy words, and Hard uses all three lists.\nreturn {\n")
+    for name, tier in tiers:
+        f.write(f"\t{name} = [[\n" + "\n".join(tier) + "\n]],\n")
+    f.write("}\n")
+print(f"{len(words)} words in {(len(words) + CHUNK - 1) // CHUNK} chunks; answers: " + ", ".join(f"{n} +{len(t)}" for n, t in tiers))

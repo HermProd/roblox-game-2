@@ -35,7 +35,8 @@ local function newData()
 		BestGuesses = 0, -- fewest guesses you've ever solved a match puzzle in (0 = none yet)
 		Solves = 0, -- every puzzle you've solved, all modes
 		Rating = Config.StartRating,
-		Daily = { LastDay = -1, Streak = 0, Best = 0, Wins = 0, Today = nil, InProgress = nil },
+		Daily = { LastDay = -1, Streak = 0, Best = 0, Wins = 0, Today = nil, InProgress = nil }, -- the Easy Daily
+		DailyHard = { LastDay = -1, Streak = 0, Best = 0, Wins = 0, Today = nil, InProgress = nil }, -- the Hard Daily
 		Login = { LastDay = -1, Streak = 0, Claimed = -1 },
 		Practice = { Day = -1, Rewarded = 0 },
 		Inventory = {},
@@ -54,7 +55,7 @@ local function normalize(data)
 			data[key] = value
 		end
 	end
-	for _, key in { "Daily", "Login", "Practice" } do
+	for _, key in { "Daily", "DailyHard", "Login", "Practice" } do
 		for k, v in fresh[key] do
 			if type(data[key][k]) ~= type(v) and v ~= nil then
 				data[key][k] = v
@@ -141,6 +142,23 @@ function PlayerData.SaveAll()
 	end
 end
 
+-- The Easy Daily record lives in data.Daily (from before there was a Hard one), the Hard one in data.DailyHard
+function PlayerData.DailyRecord(data, difficulty)
+	return difficulty == "Hard" and data.DailyHard or data.Daily
+end
+
+function PlayerData.DailySummary(data, difficulty, day)
+	local record = PlayerData.DailyRecord(data, difficulty)
+	local done = record.Today ~= nil and record.Today.Day == day
+	return {
+		Streak = (record.LastDay >= day - 1) and record.Streak or 0,
+		Best = record.Best,
+		Wins = record.Wins,
+		Done = done,
+		Today = done and record.Today or nil,
+	}
+end
+
 function PlayerData.Title(data)
 	return Config.TitleForLevel(data.Level)
 end
@@ -168,11 +186,10 @@ function PlayerData.Send(player)
 		BestGuesses = data.BestGuesses,
 		Solves = data.Solves,
 		Rating = data.Rating,
-		DailyStreak = (data.Daily.LastDay >= day - 1) and data.Daily.Streak or 0,
-		DailyBest = data.Daily.Best,
-		DailyWins = data.Daily.Wins,
-		DailyDone = data.Daily.Today ~= nil and data.Daily.Today.Day == day,
-		DailyToday = data.Daily.Today ~= nil and data.Daily.Today.Day == day and data.Daily.Today or nil,
+		Dailies = {
+			Easy = PlayerData.DailySummary(data, "Easy", day),
+			Hard = PlayerData.DailySummary(data, "Hard", day),
+		},
 		LoginStreak = data.Login.Streak,
 		CanClaimLogin = data.Login.Claimed ~= day,
 	})

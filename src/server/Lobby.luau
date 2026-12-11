@@ -258,29 +258,28 @@ function Lobby.Build(hooks)
 		part(model, { Name = "PadGlow", Size = Vector3.new(10.6, 0.8, 10.6), CFrame = base.CFrame * CFrame.new(0, -0.3, 0), Color = pad[3], Material = Enum.Material.Neon })
 		billboard(base, pad[2], pad[3], Vector3.new(0, 5, 0))
 		local mode = pad[1]
-		local action = (mode == "Daily" or mode == "Practice") and "Play" or "Join queue"
-		prompt(base, action, pad[2], function(player)
-			if mode == "Daily" then
-				hooks.Daily(player)
-			elseif mode == "Practice" then
-				hooks.Practice(player)
-			else
-				hooks.Queue(player, mode)
-			end
+		prompt(base, "Choose difficulty", pad[2], function(player)
+			hooks.OpenPlay(player, mode)
 		end)
 	end
 
 	-- Leaderboards (left side)
 	local lbSpot = CFrame.new(-70, 0, -10) * CFrame.Angles(0, -math.pi / 2, 0)
-	for i, kind in { "Wins", "Daily" } do
-		local panel = board(lbSpot * CFrame.new((i - 1.5) * 30, 0, 0), 26, 22, kind == "Wins" and Color3.fromRGB(70, 160, 255) or GOLD)
+	local boardInfo = {
+		Wins = { "MOST WINS", Color3.fromRGB(70, 160, 255), "No wins yet: be the first!" },
+		Daily = { "TODAY'S EASY DAILY", GOLD, "Nobody has solved today's Easy Daily yet!" },
+		DailyHard = { "TODAY'S HARD DAILY", Color3.fromRGB(255, 90, 90), "Nobody has solved today's Hard Daily yet!" },
+	}
+	for i, kind in { "Wins", "Daily", "DailyHard" } do
+		local info = boardInfo[kind]
+		local panel = board(lbSpot * CFrame.new((i - 2) * 30, 0, 0), 26, 22, info[2])
 		local gui = surface(panel, Enum.NormalId.Front, 20)
-		label(gui, { Size = UDim2.new(1, 0, 0.12, 0), Position = UDim2.fromScale(0, 0.02), Text = kind == "Wins" and "MOST WINS" or "TODAY'S DAILY", TextColor3 = GOLD })
+		label(gui, { Size = UDim2.new(1, 0, 0.12, 0), Position = UDim2.fromScale(0, 0.02), Text = info[1], TextColor3 = GOLD })
 		local rows = {}
 		for r = 1, 10 do
 			rows[r] = label(gui, { Size = UDim2.new(0.92, 0, 0.075, 0), Position = UDim2.new(0.04, 0, 0.16 + (r - 1) * 0.082, 0), Text = "", TextXAlignment = Enum.TextXAlignment.Left })
 		end
-		local empty = label(gui, { Size = UDim2.new(0.9, 0, 0.1, 0), Position = UDim2.fromScale(0.05, 0.45), Text = kind == "Wins" and "No wins yet: be the first!" or "Nobody has solved today's Daily yet!", TextColor3 = Color3.fromRGB(200, 200, 220) })
+		local empty = label(gui, { Size = UDim2.new(0.9, 0, 0.1, 0), Position = UDim2.fromScale(0.05, 0.45), Text = info[3], TextColor3 = Color3.fromRGB(200, 200, 220) })
 		Leaderboards.AddBoard(kind, rows, empty)
 	end
 

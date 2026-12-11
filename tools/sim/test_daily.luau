@@ -32,8 +32,17 @@ local function button(text) return find("TextButton", function(b) return b.Text 
 assert(button("PLAY"), "no PLAY button")
 button("PLAY").Activated:Fire()
 SIM.advance(0.5)
-local daily = button("PLAY DAILY")
-assert(daily, "no PLAY DAILY button")
+local function dailyBtn(text)
+	for _, d in gui:GetDescendants() do
+		if d.ClassName == "TextButton" and d.Text == text then
+			for _, sib in d.Parent:GetChildren() do
+				if sib.ClassName == "TextLabel" and sib.Text == "DAILY PUZZLE" then return d end
+			end
+		end
+	end
+end
+local daily = dailyBtn("EASY")
+assert(daily, "no EASY daily button")
 daily.Activated:Fire()
 SIM.advance(0.5)
 local start = got["MatchStart:Jace"]
@@ -60,10 +69,12 @@ local function guess(w)
 	return err
 end
 guess("zzqx")
-guess("apple")
-guess("middle")
-guess("apple") -- duplicate
+guess("aardvark") -- farther than both words: not accepted
+local far = Request and nil
+guess(Dictionary.WordAt(m.Puzzle.Answer + 120))
+guess(Dictionary.WordAt(m.Puzzle.Answer + 120)) -- duplicate
 guess(Dictionary.WordAt(m.Puzzle.Answer + 37))
+guess(Dictionary.WordAt(m.Puzzle.Answer - 300)) -- farther than both now: not accepted
 guess(Dictionary.WordAt(m.Puzzle.Answer - 3))
 guess(answer)
 SIM.advance(3)
@@ -97,7 +108,16 @@ local prompt = pad and pad:FindFirstChildOfClass("ProximityPrompt")
 assert(prompt, "no prompt on practice pad")
 prompt.Triggered:Fire(p1)
 SIM.advance(0.5)
-assert(Match.Of(p1), "practice pad didn't start practice")
+assert(gui:FindFirstChild("PlayMenu").Visible, "pad didn't open the menu")
+local practiceEasy
+for _, d in gui:GetDescendants() do
+	if d.ClassName == "TextButton" and d.Text == "EASY" then
+		for _, sib in d.Parent:GetChildren() do if sib.ClassName == "TextLabel" and sib.Text == "PRACTICE" then practiceEasy = d end end
+	end
+end
+practiceEasy.Activated:Fire()
+SIM.advance(0.5)
+assert(Match.Of(p1), "practice didn't start")
 print("practice via pad ok:", got["MatchStart:Jace"][1].ModeName)
 -- give up practice
 button("GIVE UP").Activated:Fire()
@@ -122,7 +142,7 @@ local early = ask(p1, "Guess", "apple")
 print("guess during countdown:", early.Ok, early.Error)
 SIM.advance(5)
 local ans2 = Dictionary.WordAt(m2.Puzzle.Answer)
-local g1 = ask(p2, "Guess", "middle").Ok SIM.advance(0.5) print("p2 guess", g1, ask(p2, "Guess", "apple").Ok)
+local g1 = ask(p2, "Guess", Dictionary.WordAt(m2.Puzzle.Answer - 30)).Ok SIM.advance(0.5) print("p2 guess", g1, ask(p2, "Guess", Dictionary.WordAt(m2.Puzzle.Answer + 25)).Ok)
 SIM.advance(0.5)
 guess(Dictionary.WordAt(m2.Puzzle.Answer + 2))
 guess(ans2)
@@ -143,7 +163,7 @@ SIM.Players.PlayerAdded:Fire(p3)
 SIM.advance(1)
 print("p3 daily", ask(p3, "Daily").Ok)
 local m3 = Match.Of(p3)
-local a1 = ask(p3, "Guess", "apple").Ok SIM.advance(0.5) print("p3 guesses", a1, ask(p3, "Guess", "zebra").Ok)
+local a1 = ask(p3, "Guess", Dictionary.WordAt(m3.Puzzle.Answer + 40)).Ok SIM.advance(0.5) print("p3 guesses", a1, ask(p3, "Guess", Dictionary.WordAt(m3.Puzzle.Answer - 40)).Ok)
 SIM.advance(1)
 p3.Parent = nil
 SIM.Players.PlayerRemoving:Fire(p3)
@@ -161,3 +181,60 @@ SIM.advance(65)
 local warns = 0
 for _, l in SIM.LOG do if l:find("^WARN") then warns += 1 print(l) end end
 print("errors:", ERRORS or 0, "warnings:", warns)
+
+-- A-Z order and distances: lots of random guesses on fresh practice puzzles
+local Puzzle = SIM.req(Server.Puzzle)
+local bad, total = 0, 0
+for seed = 1, 300 do
+	for _, diff in { "Easy", "Normal", "Hard" } do
+		local pz = Puzzle.Generate(seed, diff)
+		local round = Puzzle.NewRound(pz)
+		local rng = Random.new(seed)
+		for _ = 1, 15 do
+			local before = math.max(math.abs(round.Left - round.Answer), math.abs(round.Right - round.Answer))
+			local w = Dictionary.WordAt(math.clamp(round.Answer + rng:NextInteger(-3000, 3000), 1, Dictionary.Count()))
+			local d = math.abs(Dictionary.IndexOf(w) - round.Answer)
+			local res = Puzzle.Guess(round, w)
+			if not res.Ok and d < before and not round.Used[Dictionary.IndexOf(w)] and #w > 1 then bad += 1 end -- a closer word was refused
+			if res.Ok then
+				total += 1
+				local after = math.max(math.abs(round.Left - round.Answer), math.abs(round.Right - round.Answer))
+				if (round.Left > round.Right or after >= before or res.Distance >= before) and not round.Solved then bad += 1 end
+			end
+		end
+	end
+end
+print("rule broken (order, not closer, or closer word refused):", bad, "of", total, "accepted guesses")
+local samples = {}
+for seed = 1, 12 do table.insert(samples, Dictionary.WordAt(Puzzle.Generate(Puzzle.DailySeed(20430 + seed), "Easy").Answer)) end
+print("next easy dailies:", table.concat(samples, " "))
+samples = {}
+for seed = 1, 12 do table.insert(samples, Dictionary.WordAt(Puzzle.Generate(Puzzle.DailySeed(20430 + seed, "Hard"), "Hard").Answer)) end
+print("next hard dailies:", table.concat(samples, " "))
+-- Hard daily + Easy daily on the same day, separate records
+SIM.setNow(SIM.now() + 86400)
+print("easy daily", ask(p1, "Daily", "Easy").Ok)
+local me = Match.Of(p1)
+for _, l in gui:GetDescendants() do if l.ClassName == "TextButton" and l.Text == "GOT IT!" then l.Activated:Fire() end end
+SIM.advance(0.5)
+guess(Dictionary.WordAt(me.Puzzle.Answer))
+SIM.advance(3)
+print("easy result", got["MatchEnd:Jace"][1].Difficulty, got["MatchEnd:Jace"][1].Solved)
+button("LOBBY").Activated:Fire()
+SIM.advance(0.5)
+print("hard daily", ask(p1, "Daily", "Hard").Ok, "easy again", ask(p1, "Daily", "Easy").Ok)
+local mh = Match.Of(p1)
+print("hard and easy puzzles differ:", mh.Puzzle.Answer ~= me.Puzzle.Answer)
+-- pad opens the play menu
+ask(p1, "GiveUp") SIM.advance(3) button("LOBBY").Activated:Fire() SIM.advance(0.5)
+workspace.Lobby.Pad_Duel:FindFirstChildOfClass("ProximityPrompt").Triggered:Fire(p1)
+SIM.advance(0.5)
+print("pad opened menu:", gui:FindFirstChild("PlayMenu").Visible)
+-- easy vs hard queues don't mix
+print("q", ask(p1, "Queue", "Duel", "Easy").Ok, ask(p2, "Queue", "Duel", "Hard").Ok)
+SIM.advance(3)
+print("mixed difficulties matched (should be false):", Match.Of(p1) ~= nil)
+print("q2", ask(p2, "Queue", "Duel", "Easy").Ok)
+SIM.advance(3)
+print("same difficulty matched:", Match.Of(p1) ~= nil and Match.Of(p1).Difficulty)
+print("errors at end:", ERRORS or 0)

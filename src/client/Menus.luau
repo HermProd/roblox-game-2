@@ -103,8 +103,8 @@ local function card(x, y, w, h, color, title, desc)
 	return f
 end
 
-local function queue(mode)
-	local result = Net.Ask("Queue", mode)
+local function queue(mode, difficulty)
+	local result = Net.Ask("Queue", mode, difficulty)
 	if result.Ok then
 		toggle(playMenu)
 	else
@@ -120,24 +120,30 @@ local modes = {
 }
 for i, m in modes do
 	local f = card(20 + (i - 1) * 244, 70, 232, 170, m[4], m[2], m[3])
-	local b = UI.Button({ Name = i == 1 and "First" or "Join", Text = "FIND MATCH", Color = C.Green, Position = UDim2.new(0, 12, 1, -58), Size = UDim2.new(1, -24, 0, 46), ZIndex = 13, Parent = f }, function()
-		queue(m[1])
+	UI.Button({ Name = i == 1 and "First" or "Easy", Text = "EASY", Color = C.Green, Position = UDim2.new(0, 12, 1, -58), Size = UDim2.new(0.5, -16, 0, 46), ZIndex = 13, Parent = f }, function()
+		queue(m[1], "Easy")
 	end)
-	b.ZIndex = 13
+	UI.Button({ Text = "HARD", Color = C.Red, Position = UDim2.new(0.5, 4, 1, -58), Size = UDim2.new(0.5, -16, 0, 46), ZIndex = 13, Parent = f }, function()
+		queue(m[1], "Hard")
+	end)
 end
 
 -- Daily
-local dailyCard = card(20, 256, 352, 196, C.Orange, "DAILY PUZZLE", "Same puzzle for everyone today. Keep your streak!")
-local dailyInfo = UI.Label({ Text = "", Position = UDim2.fromOffset(12, 88), Size = UDim2.new(1, -24, 0, 30), TextColor3 = C.White, ZIndex = 12, Parent = dailyCard })
-UI.TextStroke(dailyInfo, 2)
-local dailyButton = UI.Button({ Text = "PLAY DAILY", Color = C.Green, Position = UDim2.new(0, 12, 1, -58), Size = UDim2.new(1, -24, 0, 46), ZIndex = 13, Parent = dailyCard }, function()
-	local result = Net.Ask("Daily")
-	if result.Ok then
-		toggle(playMenu)
-	else
-		Notify.Toast(result.Error or "Couldn't start.", "info")
-	end
-end)
+local dailyCard = card(20, 256, 352, 196, C.Orange, "DAILY PUZZLE", "Same puzzles for everyone today. Keep your streaks!")
+local dailyInfo, dailyButtons = {}, {}
+for i, difficulty in { "Easy", "Hard" } do
+	local x = i == 1 and UDim.new(0, 12) or UDim.new(0.5, 4)
+	dailyInfo[difficulty] = UI.Label({ Text = "", Position = UDim2.new(x, UDim.new(0, 88)), Size = UDim2.new(0.5, -16, 0, 40), TextColor3 = C.White, TextWrapped = true, ZIndex = 12, Parent = dailyCard })
+	UI.TextStroke(dailyInfo[difficulty], 2)
+	dailyButtons[difficulty] = UI.Button({ Text = string.upper(difficulty), Color = i == 1 and C.Green or C.Red, Position = UDim2.new(x, UDim.new(1, -58)), Size = UDim2.new(0.5, -16, 0, 46), ZIndex = 13, Parent = dailyCard }, function()
+		local result = Net.Ask("Daily", difficulty)
+		if result.Ok then
+			toggle(playMenu)
+		else
+			Notify.Toast(result.Error or "Couldn't start.", "info")
+		end
+	end)
+end
 
 -- Practice
 local practiceCard = card(388, 256, 352, 196, C.Green, "PRACTICE", "Solo puzzles. No pressure, small rewards.")
@@ -159,7 +165,7 @@ statsPanel = UI.Panel({
 	Name = "Stats",
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.5),
-	Size = UDim2.fromOffset(520, 470),
+	Size = UDim2.fromOffset(520, 500),
 	Visible = false,
 	ZIndex = 10,
 	Parent = UI.Root,
@@ -178,7 +184,7 @@ local function statRow(i, name)
 	UI.Label({ Text = name, Position = UDim2.fromOffset(10, 3), Size = UDim2.new(0.6, 0, 1, -6), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 12, Parent = row })
 	statRows[name] = UI.Label({ Text = "-", Position = UDim2.new(0.6, 0, 0, 3), Size = UDim2.new(0.4, -10, 1, -6), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = C.Blue, ZIndex = 12, Parent = row })
 end
-local statNames = { "Wins", "Losses", "Games played", "Win streak", "Best win streak", "Average guesses (wins)", "Fewest guesses", "Puzzles solved", "1v1 rating", "Daily streak", "Best Daily", "Login streak" }
+local statNames = { "Wins", "Losses", "Games played", "Win streak", "Best win streak", "Average guesses (wins)", "Fewest guesses", "Puzzles solved", "1v1 rating", "Easy Daily streak", "Hard Daily streak", "Best Daily (Easy / Hard)", "Login streak" }
 for i, name in statNames do
 	statRow(i, name)
 end
@@ -239,21 +245,25 @@ local function refresh(p)
 		["Fewest guesses"] = p.BestGuesses > 0 and p.BestGuesses or "-",
 		["Puzzles solved"] = p.Solves,
 		["1v1 rating"] = p.Rating,
-		["Daily streak"] = p.DailyStreak .. " days",
-		["Best Daily"] = p.DailyBest > 0 and (p.DailyBest .. " guesses") or "-",
+		["Easy Daily streak"] = p.Dailies.Easy.Streak .. " days",
+		["Hard Daily streak"] = p.Dailies.Hard.Streak .. " days",
+		["Best Daily (Easy / Hard)"] = (p.Dailies.Easy.Best > 0 and p.Dailies.Easy.Best or "-") .. " / " .. (p.Dailies.Hard.Best > 0 and p.Dailies.Hard.Best or "-"),
 		["Login streak"] = p.LoginStreak .. " days",
 	}
 	for name, label in statRows do
 		label.Text = tostring(values[name])
 	end
-	if p.DailyDone and p.DailyToday then
-		dailyInfo.Text = p.DailyToday.Solved and ("Done! Solved in " .. p.DailyToday.Guesses .. " guesses") or "Done for today. Try again tomorrow!"
-		dailyButton.Text = "COME BACK TOMORROW"
-		dailyButton.BackgroundColor3 = C.Grey
-	else
-		dailyInfo.Text = p.DailyStreak > 0 and ("Streak: " .. p.DailyStreak .. " days") or "Start a streak!"
-		dailyButton.Text = "PLAY DAILY"
-		dailyButton.BackgroundColor3 = C.Green
+	for difficulty, button in dailyButtons do
+		local d = p.Dailies[difficulty]
+		if d.Done and d.Today then
+			dailyInfo[difficulty].Text = d.Today.Solved and ("Solved in " .. d.Today.Guesses .. "!") or "Done for today"
+			button.Text = "DONE"
+			button.BackgroundColor3 = C.Grey
+		else
+			dailyInfo[difficulty].Text = d.Streak > 0 and (d.Streak .. " day streak") or "Start a streak!"
+			button.Text = string.upper(difficulty)
+			button.BackgroundColor3 = difficulty == "Easy" and C.Green or C.Red
+		end
 	end
 end
 Net.ProfileChanged.Event:Connect(refresh)
@@ -294,6 +304,13 @@ task.spawn(function()
 	while true do
 		padHint.Visible = UI.IsGamepad() and not inGame
 		task.wait(1)
+	end
+end)
+
+-- Walking up to a mode pad in the lobby opens the PLAY menu
+Net.OpenPlay.OnClientEvent:Connect(function()
+	if not inGame and not playMenu.Visible then
+		toggle(playMenu)
 	end
 end)
 

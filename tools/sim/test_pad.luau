@@ -25,7 +25,16 @@ y(nil, Begin)
 SIM.advance(0.5)
 print("play menu visible after Y:", playMenu.Visible)
 -- choose Daily (A on the selected button = Activated)
-find("TextButton", function(b) return b.Text == "PLAY DAILY" end).Activated:Fire()
+local function dailyBtn(text)
+	for _, d in gui:GetDescendants() do
+		if d.ClassName == "TextButton" and d.Text == text then
+			for _, sib in d.Parent:GetChildren() do
+				if sib.ClassName == "TextLabel" and sib.Text == "DAILY PUZZLE" then return d end
+			end
+		end
+	end
+end
+dailyBtn("EASY").Activated:Fire()
 SIM.advance(0.5)
 do local ok = nil for _, d in gui:GetDescendants() do if d.ClassName == "TextButton" and d.Text == "GOT IT!" then ok = d end end assert(ok, "no help") print("help shown") ok.Activated:Fire() SIM.advance(0.3) end
 print("in game:", got["MatchStart:Jace"] ~= nil)

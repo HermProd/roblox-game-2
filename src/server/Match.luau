@@ -140,7 +140,7 @@ function Match.new(mode, players, options)
 
 	if self.Arena then
 		self.Arena:Seat(players, options.Teams)
-		self.Arena:SetMode(info.Name)
+		self.Arena:SetMode(info.Name .. " · " .. self.Difficulty)
 	end
 	local roster = {}
 	for _, state in self.States do
@@ -155,6 +155,8 @@ function Match.new(mode, players, options)
 			Daily = self.Daily,
 			Left = word(state.Round.Left),
 			Right = word(state.Round.Right),
+			LeftDistance = math.abs(state.Round.Left - state.Round.Answer),
+			RightDistance = math.abs(state.Round.Right - state.Round.Answer),
 			Countdown = delay,
 			TimeLimit = self.TimeLimit,
 			Elapsed = math.max(0, os.clock() - self.StartClock),
@@ -241,8 +243,9 @@ function Match:Guess(player, text)
 	if self.Daily then
 		local data = PlayerData.Get(player)
 		if data then
-			data.Daily.InProgress = data.Daily.InProgress or { Day = self.Daily, StartedAt = os.time() - math.floor(os.clock() - self.StartClock), Words = {} }
-			table.insert(data.Daily.InProgress.Words, result.Word)
+			local record = PlayerData.DailyRecord(data, self.Difficulty)
+			record.InProgress = record.InProgress or { Day = self.Daily, StartedAt = os.time() - math.floor(os.clock() - self.StartClock), Words = {} }
+			table.insert(record.InProgress.Words, result.Word)
 		end
 	end
 	self:SendProgress(state)
@@ -253,6 +256,8 @@ function Match:Guess(player, text)
 		Replaced = result.Replaced,
 		Left = word(state.Round.Left),
 		Right = word(state.Round.Right),
+		LeftDistance = math.abs(state.Round.Left - state.Round.Answer),
+		RightDistance = math.abs(state.Round.Right - state.Round.Answer),
 		Count = state.Round.Count,
 		Solved = result.Solved,
 		Time = state.SolveTime,
@@ -402,30 +407,31 @@ function Match:Finish()
 		local data = PlayerData.Get(state.Player)
 		if data then
 			local day = self.Daily
+			local record = PlayerData.DailyRecord(data, self.Difficulty)
 			local log = {}
 			for _, entry in state.Round.Log do
 				table.insert(log, entry.Distance)
 			end
-			data.Daily.InProgress = nil
-			data.Daily.Today = { Day = day, Solved = state.Round.Solved, Guesses = state.Round.Count, Time = state.SolveTime or 0, Distances = log }
+			record.InProgress = nil
+			record.Today = { Day = day, Solved = state.Round.Solved, Guesses = state.Round.Count, Time = state.SolveTime or 0, Distances = log }
 			if state.Round.Solved then
 				data.Solves += 1
-				data.Daily.Wins += 1
-				data.Daily.Streak = (data.Daily.LastDay == day - 1) and data.Daily.Streak + 1 or 1
-				data.Daily.LastDay = day
-				if data.Daily.Best == 0 or state.Round.Count < data.Daily.Best then
-					data.Daily.Best = state.Round.Count
+				record.Wins += 1
+				record.Streak = (record.LastDay == day - 1) and record.Streak + 1 or 1
+				record.LastDay = day
+				if record.Best == 0 or state.Round.Count < record.Best then
+					record.Best = state.Round.Count
 				end
 				local rewards = Config.Rewards
-				local coins = rewards.Daily.Coins + math.min((data.Daily.Streak - 1) * rewards.DailyStreakBonusPerDay, rewards.DailyStreakBonusMax)
+				local coins = rewards.Daily.Coins + math.min((record.Streak - 1) * rewards.DailyStreakBonusPerDay, rewards.DailyStreakBonusMax)
 				results[state].Coins, results[state].XP = coins, rewards.Daily.XP
 				PlayerData.AddCoins(state.Player, coins)
 				PlayerData.AddXP(state.Player, rewards.Daily.XP)
 				if hooks.OnDaily then
-					task.spawn(hooks.OnDaily, state.Player, state.Round.Count, state.SolveTime or 0)
+					task.spawn(hooks.OnDaily, state.Player, state.Round.Count, state.SolveTime or 0, self.Difficulty)
 				end
 			else
-				data.Daily.Streak = 0
+				record.Streak = 0
 			end
 		end
 		results[state].Won = state.Round.Solved
@@ -514,7 +520,7 @@ function Match:Finish()
 			local mine = results[state]
 			local share = nil
 			if self.Daily then
-				share = data and data.Daily.Today
+				share = data and PlayerData.DailyRecord(data, self.Difficulty).Today
 			end
 			Remotes.MatchEnd:FireClient(state.Player, {
 				Id = self.Id,
@@ -535,7 +541,8 @@ function Match:Finish()
 				TeamWon = teamWon,
 				Team = state.Team,
 				Daily = self.Daily,
-				DailyStreak = data and data.Daily.Streak,
+				DailyStreak = data and self.Daily and PlayerData.DailyRecord(data, self.Difficulty).Streak,
+				Difficulty = self.Difficulty,
 				Share = share,
 				Solo = isSolo(self),
 				ResultsTime = isSolo(self) and 0 or Config.ResultsTime,

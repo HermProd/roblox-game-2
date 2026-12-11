@@ -40,14 +40,18 @@ local function startPractice(player, difficulty)
 	return { Ok = true }
 end
 
-local function startDaily(player)
+local function startDaily(player, difficulty)
+	if difficulty ~= "Hard" then
+		difficulty = "Easy"
+	end
 	local data = PlayerData.Get(player)
 	if not data then
 		return { Ok = false, Error = "Still loading your data..." }
 	end
 	local day = Puzzle.Today()
-	if data.Daily.Today and data.Daily.Today.Day == day then
-		return { Ok = false, Error = "You've already played today's Daily Puzzle! A new one comes at midnight UTC.", Done = data.Daily.Today }
+	local record = PlayerData.DailyRecord(data, difficulty)
+	if record.Today and record.Today.Day == day then
+		return { Ok = false, Error = "You've already played today's " .. difficulty .. " Daily! A new one comes at midnight UTC." }
 	end
 	local reason = busy(player)
 	if reason then
@@ -55,12 +59,12 @@ local function startDaily(player)
 	end
 	Matchmaking.Leave(player)
 	local restore = nil
-	if data.Daily.InProgress and data.Daily.InProgress.Day == day then
-		restore = data.Daily.InProgress
+	if record.InProgress and record.InProgress.Day == day then
+		restore = record.InProgress
 	else
-		data.Daily.InProgress = nil
+		record.InProgress = nil
 	end
-	Match.new("Daily", { player }, { Seed = Puzzle.DailySeed(day), Difficulty = "Normal", Daily = day, Restore = restore })
+	Match.new("Daily", { player }, { Seed = Puzzle.DailySeed(day, difficulty), Difficulty = difficulty, Daily = day, Restore = restore })
 	return { Ok = true }
 end
 
@@ -88,8 +92,8 @@ actions.GiveUp = function(player)
 	local match = Match.Of(player)
 	return { Ok = match ~= nil and match:GiveUp(player) }
 end
-actions.Queue = function(player, mode)
-	local ok, err = Matchmaking.Join(player, mode)
+actions.Queue = function(player, mode, difficulty)
+	local ok, err = Matchmaking.Join(player, mode, difficulty)
 	return { Ok = ok, Error = err }
 end
 actions.LeaveQueue = function(player)
@@ -180,23 +184,13 @@ local function onPlayerAdded(player)
 end
 
 Lobby.Build({
-	Queue = function(player, mode)
-		local ok, err = Matchmaking.Join(player, mode)
-		if not ok then
-			toast(player, err, "error")
+	-- stepping up to a mode pad opens the PLAY menu at that mode, so you can pick a difficulty
+	OpenPlay = function(player, mode)
+		if Match.Of(player) then
+			toast(player, "Finish your current round first!", "error")
+			return
 		end
-	end,
-	Practice = function(player)
-		local result = startPractice(player, "Normal")
-		if not result.Ok then
-			toast(player, result.Error, "error")
-		end
-	end,
-	Daily = function(player)
-		local result = startDaily(player)
-		if not result.Ok then
-			toast(player, result.Error, "info")
-		end
+		Remotes.OpenPlay:FireClient(player, mode)
 	end,
 	ClaimLogin = claimLogin,
 })

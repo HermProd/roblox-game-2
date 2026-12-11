@@ -1,6 +1,7 @@
--- Matchmaking queues for 1v1 Duels, 2v2 Teams and Free For All. When a queue has enough players,
--- they're sent to a free arena and the match starts. Free For All starts with 8 players, or with
--- 2+ after a short countdown. A player can only be in one queue, and never while in a match.
+-- Matchmaking queues for 1v1 Duels, 2v2 Teams and Free For All, one queue per difficulty (Easy/Hard),
+-- so players only get matched with others who picked the same difficulty. When a queue has enough
+-- players, they're sent to a free arena and the match starts. Free For All starts with 8 players, or
+-- with 2+ after a short countdown. A player can only be in one queue, and never while in a match.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -13,9 +14,18 @@ local Remotes = require(Server.Remotes)
 local Matchmaking = {}
 
 local QUEUE_MODES = { "Duel", "Teams", "FFA" }
-local queues = { Duel = {}, Teams = {}, FFA = {} }
-local queuedIn = {} -- [player] = mode
-local ffaCountdownStarted = nil
+local queues = {} -- ["Duel:Easy"] = { players }
+for _, mode in QUEUE_MODES do
+	for _, difficulty in Config.ModeDifficulties[mode] do
+		queues[mode .. ":" .. difficulty] = {}
+	end
+end
+local queuedIn = {} -- [player] = queue key ("FFA:Hard")
+local ffaCountdownStarted = {} -- [queue key] = when the Free For All countdown started
+
+local function split(key)
+	return string.match(key, "^(%a+):(%a+)$")
+end
 
 local function removeFrom(list, player)
 	local index = table.find(list, player)
@@ -35,19 +45,20 @@ function Matchmaking.Leave(player)
 	end
 end
 
-function Matchmaking.Join(player, mode)
-	if not queues[mode] then
+function Matchmaking.Join(player, mode, difficulty)
+	local key = tostring(mode) .. ":" .. tostring(difficulty or "Easy")
+	if not queues[key] then
 		return false, "That mode doesn't exist."
 	end
 	if Match.Of(player) then
 		return false, "Finish your current round first!"
 	end
-	if queuedIn[player] == mode then
+	if queuedIn[player] == key then
 		return true
 	end
 	Matchmaking.Leave(player)
-	table.insert(queues[mode], player)
-	queuedIn[player] = mode
+	table.insert(queues[key], player)
+	queuedIn[player] = key
 	return true
 end
 
@@ -55,9 +66,10 @@ function Matchmaking.QueuedIn(player)
 	return queuedIn[player]
 end
 
-local function start(mode, players)
+local function start(key, players)
+	local mode, difficulty = split(key)
 	for _, player in players do
-		removeFrom(queues[mode], player)
+		removeFrom(queues[key], player)
 		queuedIn[player] = nil
 		Remotes.QueueStatus:FireClient(player, nil)
 	end
@@ -69,7 +81,7 @@ local function start(mode, players)
 		end
 	end
 	local arena = Arena.Acquire()
-	local ok, err = pcall(Match.new, mode, players, { Arena = arena, Teams = teams })
+	local ok, err = pcall(Match.new, mode, players, { Arena = arena, Teams = teams, Difficulty = difficulty })
 	if not ok then
 		-- something went wrong starting the match: free everyone instead of leaving them stuck
 		warn("[Middle Word] Couldn't start a " .. mode .. " match:", err)
@@ -105,38 +117,42 @@ local function tick()
 			queuedIn[player] = nil
 		end
 	end
-	local duel, teams, ffa = queues.Duel, queues.Teams, queues.FFA
-	while #duel >= Config.Modes.Duel.Players do
-		start("Duel", take(duel, Config.Modes.Duel.Players))
-	end
-	while #teams >= Config.Modes.Teams.Players do
-		start("Teams", take(teams, Config.Modes.Teams.Players))
-	end
-	local ffaInfo = Config.Modes.FFA
-	if #ffa >= ffaInfo.Players then
-		ffaCountdownStarted = nil
-		start("FFA", take(ffa, ffaInfo.Players))
-	elseif #ffa >= ffaInfo.MinPlayers then
-		ffaCountdownStarted = ffaCountdownStarted or os.clock()
-		if os.clock() - ffaCountdownStarted >= ffaInfo.Countdown then
-			ffaCountdownStarted = nil
-			start("FFA", take(ffa, #ffa))
+	for key, list in queues do
+		local mode = split(key)
+		local info = Config.Modes[mode]
+		if mode == "FFA" then
+			if #list >= info.Players then
+				ffaCountdownStarted[key] = nil
+				start(key, take(list, info.Players))
+			elseif #list >= info.MinPlayers then
+				ffaCountdownStarted[key] = ffaCountdownStarted[key] or os.clock()
+				if os.clock() - ffaCountdownStarted[key] >= info.Countdown then
+					ffaCountdownStarted[key] = nil
+					start(key, take(list, #list))
+				end
+			else
+				ffaCountdownStarted[key] = nil
+			end
+		else
+			while #list >= info.Players do
+				start(key, take(list, info.Players))
+			end
 		end
-	else
-		ffaCountdownStarted = nil
 	end
 	-- tell everyone waiting how it's going
-	for _, mode in QUEUE_MODES do
+	for key, list in queues do
+		local mode, difficulty = split(key)
 		local info = Config.Modes[mode]
-		for _, player in queues[mode] do
+		for _, player in list do
 			local startsIn = nil
-			if mode == "FFA" and ffaCountdownStarted then
-				startsIn = math.max(0, math.ceil(info.Countdown - (os.clock() - ffaCountdownStarted)))
+			if ffaCountdownStarted[key] then
+				startsIn = math.max(0, math.ceil(info.Countdown - (os.clock() - ffaCountdownStarted[key])))
 			end
 			Remotes.QueueStatus:FireClient(player, {
 				Mode = mode,
-				Name = info.Name,
-				Count = #queues[mode],
+				Difficulty = difficulty,
+				Name = info.Name .. " (" .. difficulty .. ")",
+				Count = #list,
 				Needed = mode == "FFA" and info.MinPlayers or info.Players,
 				Max = info.Players,
 				StartsIn = startsIn,

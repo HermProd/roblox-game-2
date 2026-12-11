@@ -7,16 +7,17 @@ local Players = game:GetService("Players")
 local Leaderboards = {}
 
 local WINS_KEY = "MW_Wins_v1"
-local DAILY_KEY = "MW_Daily_v1_" -- .. day number
+local DAILY_KEY = "MW_Daily_v1_" -- .. day number (Easy Daily)
+local DAILY_HARD_KEY = "MW_DailyHard_v1_" -- .. day number
 local ROWS = 10
 
 local winsStore = nil
 pcall(function()
 	winsStore = DataStoreService:GetOrderedDataStore(WINS_KEY)
 end)
-local function dailyStore(day)
+local function dailyStore(day, hard)
 	local ok, result = pcall(function()
-		return DataStoreService:GetOrderedDataStore(DAILY_KEY .. day)
+		return DataStoreService:GetOrderedDataStore((hard and DAILY_HARD_KEY or DAILY_KEY) .. day)
 	end)
 	return ok and result or nil
 end
@@ -46,8 +47,8 @@ function Leaderboards.RecordWin(player, data)
 end
 
 -- Lower is better: guesses first, then seconds
-function Leaderboards.RecordDaily(player, guesses, seconds)
-	local store = dailyStore(os.time() // 86400)
+function Leaderboards.RecordDaily(player, guesses, seconds, difficulty)
+	local store = dailyStore(os.time() // 86400, difficulty == "Hard")
 	if not store then
 		return
 	end
@@ -67,7 +68,7 @@ function Leaderboards.AddBoard(kind, rows, empty)
 end
 
 local function fetch(kind)
-	local store = kind == "Wins" and winsStore or dailyStore(os.time() // 86400)
+	local store = kind == "Wins" and winsStore or dailyStore(os.time() // 86400, kind == "DailyHard")
 	if not store then
 		return nil
 	end
@@ -88,7 +89,7 @@ local function fetch(kind)
 end
 
 local function refresh()
-	for _, kind in { "Wins", "Daily" } do
+	for _, kind in { "Wins", "Daily", "DailyHard" } do
 		local list = fetch(kind)
 		for _, board in boards do
 			if board.kind == kind then

@@ -64,12 +64,25 @@ local function wordCard(y, color)
 		UI.Corner(stud, 6)
 		UI.Stroke(stud, 3)
 	end
-	local label = UI.Label({ Text = "", Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -32, 1, -20), TextColor3 = C.White, ZIndex = 7, Parent = card })
+	local label = UI.Label({ Text = "", Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -150, 1, -20), TextColor3 = C.White, ZIndex = 7, Parent = card })
 	UI.TextStroke(label, 3)
-	return card, label
+	-- how far this word is from the secret word
+	local badge = UI.Make("Frame", { BackgroundColor3 = C.White, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(122, 56), ZIndex = 7, Parent = card })
+	UI.Corner(badge, 12)
+	UI.Stroke(badge, 3)
+	local number = UI.Label({ Text = "", Position = UDim2.fromOffset(6, 4), Size = UDim2.new(1, -12, 0, 30), ZIndex = 8, Parent = badge })
+	UI.Label({ Text = "WORDS AWAY", Position = UDim2.fromOffset(6, 34), Size = UDim2.new(1, -12, 0, 16), TextColor3 = C.Grey, ZIndex = 8, Parent = badge })
+	return card, label, number
 end
-local topCard, topLabel = wordCard(42, C.Blue)
-local bottomCard, bottomLabel = wordCard(278, C.Purple)
+local topCard, topLabel, topDistance = wordCard(42, C.Blue)
+local bottomCard, bottomLabel, bottomDistance = wordCard(278, C.Purple)
+UI.Label({ Text = "A", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0, -12, 0, 42), Size = UDim2.fromOffset(40, 40), TextColor3 = C.White, ZIndex = 6, Parent = board })
+UI.Label({ Text = "Z", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0, -12, 0, 278), Size = UDim2.fromOffset(40, 40), TextColor3 = C.White, ZIndex = 6, Parent = board })
+for _, l in board:GetChildren() do
+	if l:IsA("TextLabel") then
+		UI.TextStroke(l, 3)
+	end
+end
 
 -- the secret word in between
 local middle = UI.Make("Frame", { BackgroundColor3 = C.Panel, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 160), Size = UDim2.fromOffset(400, 112), ZIndex = 6, Parent = board })
@@ -190,7 +203,7 @@ UI.Label({ Text = "HOW TO PLAY", Position = UDim2.fromOffset(0, 12), Size = UDim
 local helpText = UI.Label({
 	Text = "A secret word is hiding between the two words, in dictionary (A to Z) order.\n\n"
 		.. "Type any real word. You'll see how many dictionary words away it is from the secret word. You're never told if it's before or after!\n\n"
-		.. "Your guess replaces whichever of the two words it's closest to.\n\n"
+		.. "Each of the two words shows how many words away it is. Your guess only counts if it's closer than at least one of them, and then it replaces the farther one. The top word is always the one nearer A, the bottom one nearer Z.\n\n"
 		.. "Find the secret word in as few guesses as you can. Fewest guesses wins!",
 	Position = UDim2.fromOffset(28, 64),
 	Size = UDim2.new(1, -56, 1, -150),
@@ -215,13 +228,19 @@ UI.Button({ Text = "?", Color = C.Orange, AnchorPoint = Vector2.new(1, 0.5), Pos
 local helpShown = false
 
 -- ===== Showing words =====
-local function flip(card, label, text)
+local function commas(n)
+	return (tostring(n):reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""))
+end
+
+local function flip(card, label, number, text, distance)
 	if label.Text == text then
+		number.Text = commas(distance)
 		return
 	end
 	task.spawn(function()
 		UI.Tween(card, 0.12, { Size = UDim2.fromOffset(480, 4) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In).Completed:Wait()
 		label.Text = text
+		number.Text = commas(distance)
 		UI.Tween(card, 0.3, { Size = UDim2.fromOffset(480, 84) }, Enum.EasingStyle.Back)
 	end)
 end
@@ -301,8 +320,8 @@ local function submit()
 		box.TextEditable = false
 		return
 	end
-	flip(topCard, topLabel, result.Left)
-	flip(bottomCard, bottomLabel, result.Right)
+	flip(topCard, topLabel, topDistance, result.Left, result.LeftDistance)
+	flip(bottomCard, bottomLabel, bottomDistance, result.Right, result.RightDistance)
 	if not UI.IsGamepad() and not UI.IsTouch() then
 		task.defer(function()
 			box:CaptureFocus() -- keep typing without clicking again
@@ -418,15 +437,16 @@ Net.MatchStart.OnClientEvent:Connect(function(info)
 	if info.Mode == "Practice" then
 		lastSetup = { "Practice", info.Difficulty }
 	elseif info.Mode ~= "Daily" then
-		lastSetup = { "Queue", info.Mode }
+		lastSetup = { "Queue", info.Mode, info.Difficulty }
 	else
 		lastSetup = nil
 	end
 	Menus.SetInGame(true)
 	screen.Visible = true
-	modeLabel.Text = info.ModeName .. (info.Mode == "Practice" and (" · " .. info.Difficulty) or "")
+	modeLabel.Text = info.ModeName .. " · " .. tostring(info.Difficulty)
 	countLabel.Text = current.Count .. " guesses"
 	topLabel.Text, bottomLabel.Text = info.Left, info.Right
+	topDistance.Text, bottomDistance.Text = commas(info.LeftDistance or 0), commas(info.RightDistance or 0)
 	secretLabel.Text, secretLabel.TextColor3 = "? ? ? ? ?", C.Grey
 	distanceLabel.Text, distanceLabel.TextColor3 = "The secret word is between these two!", C.Ink
 	warmthLabel.Text = ""
@@ -515,7 +535,7 @@ local againButton = UI.Button({ Name = "Again", Text = "PLAY AGAIN", Color = C.G
 	local setup = lastSetup
 	closeResults()
 	if setup then
-		local result = Net.Ask(setup[1], setup[2])
+		local result = Net.Ask(setup[1], setup[2], setup[3])
 		if not result.Ok then
 			Notify.Toast(result.Error or "Couldn't start.", "error")
 		end
@@ -613,7 +633,7 @@ Net.MatchEnd.OnClientEvent:Connect(function(info)
 		table.insert(rewards, info.WinStreak .. " win streak!")
 	end
 	if info.Daily and info.Solved and info.DailyStreak then
-		table.insert(rewards, "Daily streak: " .. info.DailyStreak)
+		table.insert(rewards, tostring(info.Difficulty) .. " Daily streak: " .. info.DailyStreak)
 	end
 	rewardLabel.Text = table.concat(rewards, "  ·  ")
 
@@ -649,7 +669,7 @@ Net.MatchEnd.OnClientEvent:Connect(function(info)
 	shareText = nil
 	if info.Daily and info.Share then
 		local s = info.Share
-		shareText = "MIDDLE WORD Daily #" .. info.Daily .. ": " .. (s.Solved and (s.Guesses .. " guesses in " .. UI.FormatTime(s.Time)) or "not solved") .. " " .. squares(s.Distances or {}, s.Solved)
+		shareText = "MIDDLE WORD " .. tostring(info.Difficulty) .. " Daily #" .. info.Daily .. ": " .. (s.Solved and (s.Guesses .. " guesses in " .. UI.FormatTime(s.Time)) or "not solved") .. " " .. squares(s.Distances or {}, s.Solved)
 	end
 	shareButton.Visible = shareText ~= nil
 	againButton.Visible = lastSetup ~= nil
