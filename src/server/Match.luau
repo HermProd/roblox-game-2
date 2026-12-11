@@ -386,7 +386,7 @@ local function recordGame(self, state, won, place, solverRank, solverCount)
 			data.BestGuesses = state.Round.Count
 		end
 	end
-	PlayerData.AddCoins(state.Player, coins)
+	coins = PlayerData.AddEarnedCoins(state.Player, coins)
 	PlayerData.AddXP(state.Player, xp)
 	if won and hooks.OnWin then
 		task.spawn(hooks.OnWin, state.Player, data)
@@ -456,7 +456,7 @@ function Match:Finish()
 			if data.Practice.Rewarded < Config.Rewards.PracticeDailyCap then
 				data.Practice.Rewarded += 1
 				results[state].Coins, results[state].XP = Config.Rewards.Practice.Coins, Config.Rewards.Practice.XP
-				PlayerData.AddCoins(state.Player, results[state].Coins)
+				results[state].Coins = PlayerData.AddEarnedCoins(state.Player, results[state].Coins)
 				PlayerData.AddXP(state.Player, results[state].XP)
 			end
 		end
@@ -483,8 +483,8 @@ function Match:Finish()
 				end
 				local rewards = Config.Rewards
 				local coins = rewards.Daily.Coins + math.min((record.Streak - 1) * rewards.DailyStreakBonusPerDay, rewards.DailyStreakBonusMax)
+				coins = PlayerData.AddEarnedCoins(state.Player, coins)
 				results[state].Coins, results[state].XP = coins, rewards.Daily.XP
-				PlayerData.AddCoins(state.Player, coins)
 				PlayerData.AddXP(state.Player, rewards.Daily.XP)
 				if hooks.OnDaily then
 					task.spawn(hooks.OnDaily, state.Player, state.Round.Count, state.SolveTime or 0, self.Difficulty)

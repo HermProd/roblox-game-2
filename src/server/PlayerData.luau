@@ -42,6 +42,7 @@ local function newData()
 		Practice = { Day = -1, Rewarded = 0 },
 		Inventory = {}, -- chair skins owned: { [skinId] = true }
 		Equipped = { Chair = Crates.Default },
+		Receipts = {}, -- the last Robux purchase IDs we gave coins for (so a purchase never pays twice)
 	}
 end
 
@@ -72,6 +73,11 @@ local function normalize(data)
 	local chair = data.Equipped.Chair
 	if type(chair) ~= "string" or not Crates.Skins[chair] or (chair ~= Crates.Default and not data.Inventory[chair]) then
 		data.Equipped.Chair = Crates.Default
+	end
+	for i = #data.Receipts, 1, -1 do
+		if type(data.Receipts[i]) ~= "string" then
+			table.remove(data.Receipts, i)
+		end
 	end
 	data.Level = math.max(1, math.floor(data.Level))
 	data.Coins = math.max(0, math.floor(data.Coins))
@@ -130,6 +136,11 @@ end
 
 function PlayerData.Save(player)
 	return save(player)
+end
+
+-- False when this player's save couldn't be read (or saving is off in Studio), so nothing of theirs gets saved
+function PlayerData.CanSave(player)
+	return canSave[player] == true and store ~= nil
 end
 
 function PlayerData.SaveAndRelease(player)
@@ -221,6 +232,17 @@ function PlayerData.AddCoins(player, amount)
 	data.Coins = math.max(0, data.Coins + math.floor(amount))
 end
 
+-- Coins won by playing (matches, the Daily, practice): doubled for owners of the 2x Coins pass.
+-- Returns how many coins they actually got. (The DoubleCoins attribute is only ever set by the server.)
+function PlayerData.AddEarnedCoins(player, amount)
+	amount = math.floor(amount)
+	if player:GetAttribute("DoubleCoins") == true then
+		amount *= 2
+	end
+	PlayerData.AddCoins(player, amount)
+	return amount
+end
+
 -- Adds XP and handles level ups. Returns how many levels were gained.
 function PlayerData.AddXP(player, amount)
 	local data = profiles[player]
@@ -255,6 +277,9 @@ function PlayerData.ClaimLogin(player)
 	data.Login.LastDay = day
 	data.Login.Claimed = day
 	local coins = Config.LoginRewards[math.min(data.Login.Streak, #Config.LoginRewards)]
+	if player:GetAttribute("VIP") == true then
+		coins *= 2 -- (VIP pass)
+	end
 	PlayerData.AddCoins(player, coins)
 	PlayerData.Send(player)
 	return true, coins

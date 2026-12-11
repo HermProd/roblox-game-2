@@ -79,6 +79,22 @@ local Config = {
 	-- Admins (the ADMIN button: give coins and chair skins). The game's owner is always an admin
 	-- (and anyone testing in Roblox Studio). Add more Roblox user IDs here, e.g. { 12345678 }.
 	Admins = {},
+
+	-- ===== Robux shop (the 💎 ROBUX tab in the Store) =====
+	-- Make each of these on create.roblox.com > your game > Monetization (Developer Products for the coin
+	-- packs, Passes for the passes), then paste its ID number here in place of the 0.
+	-- An ID of 0 means "not made yet": its button says COMING SOON and nothing can be bought.
+	-- Robux here is only the price shown until Roblox sends the real one (set the real price on the website).
+	CoinPacks = {
+		{ Id = 0, Coins = 500, Robux = 25, Name = "Pouch of Coins" },
+		{ Id = 0, Coins = 1500, Robux = 65, Name = "Bag of Coins" },
+		{ Id = 0, Coins = 4000, Robux = 150, Name = "Chest of Coins" },
+		{ Id = 0, Coins = 12000, Robux = 400, Name = "Vault of Coins" },
+	},
+	GamePasses = {
+		DoubleCoins = { Id = 0, Robux = 199, Name = "2x Coins", Description = "Double the coins from every match, Daily Puzzle and practice win. Forever!" },
+		VIP = { Id = 0, Robux = 299, Name = "VIP", Description = "The animated Diamond VIP chair, a VIP tag over your head and double daily gift coins." },
+	},
 }
 
 function Config.XPForLevel(level)

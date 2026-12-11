@@ -15,6 +15,7 @@ local Matchmaking = require(Server.Matchmaking)
 local Lobby = require(Server.Lobby)
 local Leaderboards = require(Server.Leaderboards)
 local Shop = require(Server.Shop)
+local Purchases = require(Server.Purchases)
 local Crates = require(ReplicatedStorage.Shared.Crates)
 
 Dictionary.Load() -- (so the first guess of the day isn't slow)
@@ -257,13 +258,16 @@ local function nameplate(player, character)
 	local name = line(0, 0.55, Color3.new(1, 1, 1))
 	local info = line(0.56, 0.42, Color3.fromRGB(255, 215, 80))
 	local function update()
-		name.Text = player.DisplayName
+		local vip = player:GetAttribute("VIP") == true
+		name.Text = vip and ("[VIP] " .. player.DisplayName) or player.DisplayName
+		name.TextColor3 = vip and Color3.fromRGB(120, 235, 255) or Color3.new(1, 1, 1)
 		local level = player:GetAttribute("Level")
 		info.Text = level and ("Lv " .. level .. "  ·  " .. (player:GetAttribute("Title") or "")) or ""
 	end
 	update()
 	player:GetAttributeChangedSignal("Level"):Connect(update)
 	player:GetAttributeChangedSignal("Title"):Connect(update)
+	player:GetAttributeChangedSignal("VIP"):Connect(update)
 end
 
 local function onPlayerAdded(player)
@@ -274,6 +278,7 @@ local function onPlayerAdded(player)
 	if player.Character then
 		task.spawn(nameplate, player, player.Character)
 	end
+	Purchases.CheckPasses(player) -- (2x Coins / VIP: asks Roblox, turns them on once their data loads)
 	PlayerData.Load(player)
 end
 
@@ -327,6 +332,7 @@ Match.SetHooks({
 })
 
 Matchmaking.Start()
+Purchases.Start()
 Players.PlayerAdded:Connect(onPlayerAdded)
 for _, player in Players:GetPlayers() do
 	task.spawn(onPlayerAdded, player)

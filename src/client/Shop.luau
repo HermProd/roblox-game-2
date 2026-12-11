@@ -1,7 +1,10 @@
--- The Store (chair crates) and the Inventory (your chair skins), in one window with two tabs.
+-- The Store (chair crates), the Inventory (your chair skins) and the Robux shop (coin packs and
+-- game passes), in one window with three tabs.
 -- Buying a crate asks the server, which takes the coins and rolls the skin; then the client plays a
 -- spinning reel that lands on what you got.
 local ContextActionService = game:GetService("ContextActionService")
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local UI = require(script.Parent.UI)
@@ -10,6 +13,7 @@ local Notify = require(script.Parent.Notify)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Format = require(Shared:WaitForChild("Format"))
 local Crates = require(Shared:WaitForChild("Crates"))
+local Config = require(Shared:WaitForChild("Config"))
 local C = UI.Colors
 
 local Shop = {}
@@ -138,6 +142,15 @@ local function skinCard(parent, skinId, size)
 	if skin.Tier == 3 then
 		galaxyGradient(card, 30)
 		stars(card, 8)
+	elseif skin.Pass then
+		card.BackgroundColor3 = Color3.new(1, 1, 1)
+		local shine = UI.Make("UIGradient", { Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(40, 120, 200)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(120, 220, 255)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(200, 150, 30)),
+		}), Parent = card })
+		table.insert(spinners, { Gradient = shine, Speed = 50 })
+		stars(card, 6)
 	else
 		UI.Make("UIGradient", { Color = ColorSequence.new(rarity.Color:Lerp(CARD, 0.55), CARD), Rotation = 90, Parent = card })
 	end
@@ -177,13 +190,16 @@ local function showTab(name)
 		page.Visible = tabName == name
 		tabs[tabName].BackgroundTransparency = tabName == name and 0 or 0.45
 	end
-	titleLabel.Text = name == "Crates" and "🛒 Store" or "🎒 Inventory"
+	titleLabel.Text = name == "Crates" and "🛒 Store" or name == "Robux" and "💎 Robux Shop" or "🎒 Inventory"
 end
 tabs.Crates = UI.Button({ Name = "CratesTab", Text = "📦 CRATES", Color = C.Orange, Position = UDim2.fromOffset(20, 66), Size = UDim2.fromOffset(200, 46), Parent = window }, function()
 	showTab("Crates")
 end)
 tabs.Inventory = UI.Button({ Name = "InventoryTab", Text = "🎒 INVENTORY", Color = C.Purple, Position = UDim2.fromOffset(232, 66), Size = UDim2.fromOffset(220, 46), Parent = window }, function()
 	showTab("Inventory")
+end)
+tabs.Robux = UI.Button({ Name = "RobuxTab", Text = "💎 ROBUX", Color = C.Blue, Position = UDim2.fromOffset(464, 66), Size = UDim2.fromOffset(200, 46), Parent = window }, function()
+	showTab("Robux")
 end)
 for name in tabs do
 	pages[name] = UI.Make("Frame", { Name = name .. "Page", BackgroundColor3 = NAVY_LIGHT, Position = UDim2.fromOffset(16, 124), Size = UDim2.new(1, -32, 1, -140), Visible = false, Parent = window })
@@ -321,6 +337,113 @@ for i, crate in Crates.List do
 end
 showContents(Crates.List[1])
 
+-- ===== Robux page: coin packs and game passes =====
+-- Pressing a button opens Roblox's own buy window. The server gives the coins/pass once Roblox says you paid.
+local localPlayer = Players.LocalPlayer
+local firstPack = nil
+local function robuxButton(parent, name, robux)
+	return UI.Button({ Name = name, Text = "R$ " .. Format.Number(robux), Color = C.Green, Position = UDim2.new(0, 10, 1, -44), Size = UDim2.new(1, -20, 0, 36), ZIndex = 2, Parent = parent })
+end
+-- shows the real price from Roblox (the Config one is just until it loads)
+local function realPrice(button, id, infoType)
+	task.spawn(function()
+		local ok, info = pcall(MarketplaceService.GetProductInfo, MarketplaceService, id, infoType)
+		if ok and info and info.PriceInRobux and button.Text:sub(1, 2) == "R$" then
+			button.Text = "R$ " .. Format.Number(info.PriceInRobux)
+		end
+	end)
+end
+local function comingSoon(button)
+	button.Text = "COMING SOON"
+	button.BackgroundColor3 = C.Grey
+end
+
+local baseRate = Config.CoinPacks[1].Coins / Config.CoinPacks[1].Robux
+for i, pack in Config.CoinPacks do
+	local card = UI.Make("Frame", { BackgroundColor3 = CARD, Position = UDim2.fromOffset(12 + (i - 1) * 198, 12), Size = UDim2.fromOffset(186, 170), Parent = pages.Robux })
+	UI.Corner(card, 14)
+	UI.Stroke(card, 4, C.Gold)
+	UI.Make("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(110, 90, 40), CARD), Rotation = 90, Parent = card })
+	-- a pile of coins that gets bigger with the pack
+	for c = 1, i + 1 do
+		local size = 30 + i * 2
+		coinIcon(card, UDim2.new(0.5, -size / 2 + (c - (i + 2) / 2) * 16, 0, 14 + (c % 2) * 8), size).ZIndex = 2
+	end
+	text({ Text = "+" .. Format.Number(pack.Coins), Position = UDim2.fromOffset(8, 64), Size = UDim2.new(1, -16, 0, 32), TextColor3 = C.Gold, ZIndex = 2, Parent = card })
+	text({ Text = pack.Name, Position = UDim2.fromOffset(8, 96), Size = UDim2.new(1, -16, 0, 22), ZIndex = 2, Parent = card })
+	local bonus = math.floor((pack.Coins / pack.Robux / baseRate - 1) * 100 + 0.5)
+	if bonus >= 5 then
+		local badge = text({ Text = "+" .. bonus .. "% MORE!", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(100, 20), TextColor3 = Color3.fromRGB(120, 255, 140), ZIndex = 3, Parent = card })
+		badge.Rotation = 8
+	end
+	local button = robuxButton(card, "CoinPack" .. i, pack.Robux)
+	if pack.Id == 0 then
+		comingSoon(button)
+	else
+		realPrice(button, pack.Id, Enum.InfoType.Product)
+	end
+	button.Activated:Connect(function()
+		if pack.Id == 0 then
+			Notify.Toast("This coin pack isn't for sale yet!", "info")
+			return
+		end
+		MarketplaceService:PromptProductPurchase(localPlayer, pack.Id)
+	end)
+	if i == 1 then
+		firstPack = button
+	end
+end
+
+local passButtons = {} -- [key] = button
+for i, key in { "DoubleCoins", "VIP" } do
+	local pass = Config.GamePasses[key]
+	local card = UI.Make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), Position = UDim2.fromOffset(12 + (i - 1) * 396, 194), Size = UDim2.fromOffset(384, 170), Parent = pages.Robux })
+	UI.Corner(card, 14)
+	local stroke = UI.Stroke(card, 4, Color3.new(1, 1, 1))
+	local look = key == "VIP"
+		and ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(30, 90, 170)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(60, 170, 220)), ColorSequenceKeypoint.new(1, Color3.fromRGB(30, 90, 170)) })
+		or ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(170, 110, 20)), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(240, 180, 40)), ColorSequenceKeypoint.new(1, Color3.fromRGB(170, 110, 20)) })
+	local gradient = UI.Make("UIGradient", { Color = look, Parent = card })
+	table.insert(spinners, { Gradient = gradient, Speed = 25 })
+	UI.Make("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), key == "VIP" and Color3.fromRGB(120, 235, 255) or C.Gold), Parent = stroke })
+	stars(card, 8)
+	-- the picture: a big 2x coin, or the Diamond VIP chair
+	local art = UI.Make("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 16), Size = UDim2.fromOffset(110, 110), ZIndex = 2, Parent = card })
+	if key == "VIP" then
+		chairIcon(art, Crates.Skins.DiamondVIP)
+		text({ Text = "👑", Position = UDim2.fromScale(0.25, -0.2), Size = UDim2.fromScale(0.5, 0.35), ZIndex = 3, Parent = art })
+	else
+		local coin = coinIcon(art, UDim2.fromOffset(5, 5), 100)
+		coin:FindFirstChildOfClass("TextLabel").Text = "2x"
+	end
+	text({ Text = pass.Name, Position = UDim2.fromOffset(132, 10), Size = UDim2.new(1, -144, 0, 38), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2, Parent = card })
+	text({ Text = pass.Description, Position = UDim2.fromOffset(132, 48), Size = UDim2.new(1, -144, 0, 70), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Font = Enum.Font.GothamBold, TextScaled = false, TextSize = 15, ZIndex = 2, Parent = card })
+	local button = robuxButton(card, "Pass" .. key, pass.Robux)
+	if pass.Id == 0 then
+		comingSoon(button)
+	else
+		realPrice(button, pass.Id, Enum.InfoType.GamePass)
+	end
+	button.Activated:Connect(function()
+		if localPlayer:GetAttribute(key) == true then
+			Notify.Toast("You already own " .. pass.Name .. "!", "good")
+		elseif pass.Id == 0 then
+			Notify.Toast("This pass isn't for sale yet!", "info")
+		else
+			MarketplaceService:PromptGamePassPurchase(localPlayer, pass.Id)
+		end
+	end)
+	passButtons[key] = button
+	local function showOwned()
+		if localPlayer:GetAttribute(key) == true then
+			button.Text = "OWNED ✓"
+			button.BackgroundColor3 = C.Grey
+		end
+	end
+	localPlayer:GetAttributeChangedSignal(key):Connect(showOwned)
+	showOwned()
+end
+
 -- ===== Inventory page =====
 local collectedLabel = text({ Text = "", Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -28, 0, 30), TextXAlignment = Enum.TextXAlignment.Left, Parent = pages.Inventory })
 local grid = UI.Make("ScrollingFrame", {
@@ -357,7 +480,8 @@ for order, id in Crates.SortedSkinIds() do
 			from = crate.Name
 		end
 	end
-	text({ Text = "Find it in:\n" .. from, Position = UDim2.fromScale(0.06, 0.5), Size = UDim2.fromScale(0.88, 0.3), TextWrapped = true, ZIndex = 5, Parent = lock })
+	local pass = Crates.Skins[id].Pass and Config.GamePasses[Crates.Skins[id].Pass]
+	text({ Text = pass and ("Comes with the\n" .. pass.Name .. " pass 💎") or ("Find it in:\n" .. from), Position = UDim2.fromScale(0.06, 0.5), Size = UDim2.fromScale(0.88, 0.3), TextWrapped = true, ZIndex = 5, Parent = lock })
 	skinButtons[id] = { Card = card, Button = button, Lock = lock }
 	if id == Crates.Default then
 		firstEquip = button
@@ -467,7 +591,7 @@ function Shop.Open(tab)
 	if not window.Visible then
 		UI.PopIn(window)
 	end
-	UI.Select(tab == "Inventory" and firstEquip or firstPurchase)
+	UI.Select(tab == "Inventory" and firstEquip or tab == "Robux" and firstPack or firstPurchase)
 end
 
 function Shop.Close()
@@ -495,5 +619,5 @@ ContextActionService:BindAction("MW_CloseStore", function(_, state)
 	return Enum.ContextActionResult.Pass
 end, false, Enum.KeyCode.ButtonB)
 
-Shop.Window, Shop.CloseButton = window, closeButton
+Shop.Window, Shop.CloseButton, Shop.PassButtons = window, closeButton, passButtons
 return Shop

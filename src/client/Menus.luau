@@ -70,7 +70,7 @@ end)
 local rewardButton = UI.Button({ Text = "DAILY GIFT!", Color = C.Orange, Position = UDim2.fromOffset(16, 256), Size = UDim2.fromOffset(160, 48), Visible = false, Parent = hud }, function()
 	Net.Ask("ClaimLogin")
 end)
--- Store and Inventory icons
+-- Store, Inventory and Robux shop icons
 local function iconButton(name, emoji, caption, color, position, onClick)
 	local button = UI.Button({ Name = name, Text = "", Color = color, Position = position, Size = UDim2.fromOffset(84, 84), Parent = hud }, onClick)
 	UI.Label({ Text = emoji, Position = UDim2.fromScale(0.1, 0), Size = UDim2.fromScale(0.8, 0.62), Parent = button })
@@ -92,6 +92,9 @@ iconButton("StoreIcon", "🛒", "STORE", C.Orange, UDim2.fromOffset(16, 316), fu
 end)
 iconButton("InventoryIcon", "🎒", "ITEMS", C.Purple, UDim2.fromOffset(110, 316), function()
 	openShop("Inventory")
+end)
+iconButton("RobuxIcon", "💎", "ROBUX", C.Blue, UDim2.fromOffset(204, 316), function()
+	openShop("Robux")
 end)
 
 local padHint = UI.Label({

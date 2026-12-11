@@ -19,6 +19,7 @@ Crates.Rarities = {
 	Rare = { Order = 2, Weight = 28, Color = Color3.fromRGB(60, 150, 255) },
 	Epic = { Order = 3, Weight = 13, Color = Color3.fromRGB(170, 90, 255) },
 	Legendary = { Order = 4, Weight = 4, Color = Color3.fromRGB(255, 190, 40) },
+	VIP = { Order = 5, Weight = 0, Color = Color3.fromRGB(110, 235, 255) }, -- (only from the VIP pass, never from a crate)
 }
 
 local function rgb(r, g, b)
@@ -58,6 +59,9 @@ Crates.Skins = {
 	BlackHole = { Name = "Black Hole", Rarity = "Epic", Tier = 3, Seat = rgb(15, 10, 30), Back = rgb(170, 80, 255), Material = "Neon", Effects = { "Stars", "Glow" }, Cycle = { rgb(15, 10, 30), rgb(90, 30, 170) }, Speed = 3 },
 	Galaxy = { Name = "Galaxy", Rarity = "Legendary", Tier = 3, Seat = rgb(120, 60, 255), Back = rgb(255, 90, 220), Material = "Neon", Effects = { "Stars", "Sparkles", "Glow" }, Cycle = { rgb(40, 20, 120), rgb(120, 60, 255), rgb(255, 90, 220), rgb(60, 160, 255) }, Speed = 4 },
 	CosmicKing = { Name = "Cosmic King", Rarity = "Legendary", Tier = 3, Seat = RAINBOW[3], Back = RAINBOW[6], Material = "Neon", Effects = { "Stars", "Sparkles", "Fire" }, Cycle = RAINBOW, Speed = 1.5 },
+
+	-- VIP pass only (Pass = which game pass gives it)
+	DiamondVIP = { Name = "Diamond VIP", Rarity = "VIP", Tier = 4, Pass = "VIP", Seat = rgb(170, 240, 255), Back = rgb(255, 215, 60), Material = "Glass", Effects = { "Glow", "Sparkles", "Stars" }, Cycle = { rgb(150, 235, 255), rgb(255, 255, 255), rgb(255, 215, 60), rgb(110, 180, 255) }, Speed = 2.5 },
 }
 
 -- In the order they show in the Store. Refund = coins back for a skin you already have.
