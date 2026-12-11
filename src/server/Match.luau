@@ -120,6 +120,7 @@ function Match.new(mode, players, options)
 			Gone = false,
 			GaveUp = false,
 			SolveTime = nil,
+			Hints = 0, -- letters of the answer bought (Daily only)
 		}
 		self.States[player] = state
 		active[player] = self
@@ -136,6 +137,7 @@ function Match.new(mode, players, options)
 			end
 		end
 		self.StartClock = os.clock() - math.max(0, os.time() - (options.Restore.StartedAt or os.time()))
+		state.Hints = options.Restore.Hints or 0 -- (hints already paid for stay)
 	end
 
 	if self.Arena then
@@ -164,6 +166,8 @@ function Match.new(mode, players, options)
 			Team = state.Team,
 			Log = restored,
 			Count = state.Round.Count,
+			Hint = self:HintPattern(state),
+			HintCost = self.Daily and Config.HintCost or nil,
 		})
 	end
 	if self.Arena then
@@ -243,9 +247,7 @@ function Match:Guess(player, text)
 	if self.Daily then
 		local data = PlayerData.Get(player)
 		if data then
-			local record = PlayerData.DailyRecord(data, self.Difficulty)
-			record.InProgress = record.InProgress or { Day = self.Daily, StartedAt = os.time() - math.floor(os.clock() - self.StartClock), Words = {} }
-			table.insert(record.InProgress.Words, result.Word)
+			table.insert(self:DailyProgress(data).Words, result.Word)
 		end
 	end
 	self:SendProgress(state)
@@ -270,6 +272,49 @@ function Match:Guess(player, text)
 		end
 	end)
 	return reply
+end
+
+-- The saved Daily progress (guesses and hints so far), created when first needed
+function Match:DailyProgress(data)
+	local record = PlayerData.DailyRecord(data, self.Difficulty)
+	record.InProgress = record.InProgress or { Day = self.Daily, StartedAt = os.time() - math.floor(os.clock() - self.StartClock), Words = {}, Hints = 0 }
+	return record.InProgress
+end
+
+-- What the player sees of the answer after buying hints: "S _ _ _ _" (nil = no hints yet)
+function Match:HintPattern(state)
+	if state.Hints <= 0 then
+		return nil
+	end
+	local answer = word(self.Puzzle.Answer)
+	local letters = {}
+	for i = 1, #answer do
+		letters[i] = i <= state.Hints and string.sub(answer, i, i) or "_"
+	end
+	return table.concat(letters, " ")
+end
+
+-- Buy a hint (Daily only): pay coins, see one more letter of the secret word. Never the whole word.
+function Match:Hint(player)
+	local state = self.States[player]
+	if not state or self.Ended or not self.Daily then
+		return { Ok = false, Error = "Hints are only for the Daily Puzzle." }
+	end
+	if state.Round.Solved or state.GaveUp then
+		return { Ok = false, Error = "You're done this round!" }
+	end
+	if state.Hints >= #word(self.Puzzle.Answer) - 1 then
+		return { Ok = false, Error = "No more hints: you've got every letter but the last!" }
+	end
+	local data = PlayerData.Get(player)
+	if not data or data.Coins < Config.HintCost then
+		return { Ok = false, Error = "You need " .. Config.HintCost .. " coins for a hint." }
+	end
+	data.Coins -= Config.HintCost
+	state.Hints += 1
+	self:DailyProgress(data).Hints = state.Hints
+	PlayerData.Send(player)
+	return { Ok = true, Hint = self:HintPattern(state), Hints = state.Hints, Coins = data.Coins }
 end
 
 function Match:GiveUp(player)
@@ -413,7 +458,7 @@ function Match:Finish()
 				table.insert(log, entry.Distance)
 			end
 			record.InProgress = nil
-			record.Today = { Day = day, Solved = state.Round.Solved, Guesses = state.Round.Count, Time = state.SolveTime or 0, Distances = log }
+			record.Today = { Day = day, Solved = state.Round.Solved, Guesses = state.Round.Count, Time = state.SolveTime or 0, Distances = log, Hints = state.Hints }
 			if state.Round.Solved then
 				data.Solves += 1
 				record.Wins += 1

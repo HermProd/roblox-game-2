@@ -23,7 +23,7 @@ end
 
 local function newData()
 	return {
-		Coins = 100,
+		Coins = Config.StartingCoins,
 		XP = 0, -- XP into the current level
 		Level = 1,
 		Wins = 0,

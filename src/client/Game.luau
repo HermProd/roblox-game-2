@@ -195,16 +195,20 @@ local function updateRow(info)
 end
 
 -- bottom buttons
+local hintButton = UI.Button({ Text = "HINT", Color = C.Gold, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 168, 1, -20), Size = UDim2.fromOffset(200, 50), Visible = false, ZIndex = 6, Parent = screen })
+local hintCoins = UI.Label({ Text = "", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 168, 1, -74), Size = UDim2.fromOffset(200, 22), TextColor3 = C.White, Visible = false, ZIndex = 6, Parent = screen })
+UI.TextStroke(hintCoins, 2)
 local giveUpButton = UI.Button({ Text = "GIVE UP", Color = C.Red, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 16, 1, -20), Size = UDim2.fromOffset(140, 50), ZIndex = 6, Parent = screen })
 
 -- how to play (opens by itself on your first round, and with the ? button)
-local help = UI.Panel({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(600, 420), Visible = false, ZIndex = 35, Parent = screen })
+local help = UI.Panel({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(600, 470), Visible = false, ZIndex = 35, Parent = screen })
 UI.Label({ Text = "HOW TO PLAY", Position = UDim2.fromOffset(0, 12), Size = UDim2.new(1, 0, 0, 44), ZIndex = 36, Parent = help })
 local helpText = UI.Label({
 	Text = "A secret word is hiding between the two words, in dictionary (A to Z) order.\n\n"
 		.. "Type any real word. You'll see how many dictionary words away it is from the secret word. You're never told if it's before or after!\n\n"
 		.. "Each of the two words shows how many words away it is. Your guess only counts if it's closer than at least one of them, and then it replaces the farther one. The top word is always the one nearer A, the bottom one nearer Z.\n\n"
-		.. "Find the secret word in as few guesses as you can. Fewest guesses wins!",
+		.. "Find the secret word in as few guesses as you can. Fewest guesses wins!\n\n"
+		.. "Stuck on the Daily? Buy a HINT to see the next letter of the secret word.",
 	Position = UDim2.fromOffset(28, 64),
 	Size = UDim2.new(1, -56, 1, -150),
 	TextScaled = false,
@@ -317,6 +321,7 @@ local function submit()
 		secretLabel.TextColor3 = C.Gold
 		UI.PopIn(secretLabel)
 		hintLabel.Text = current.Solo and "" or "Solved! Waiting for the others..."
+		hintButton.Visible, hintCoins.Visible = false, false
 		box.TextEditable = false
 		return
 	end
@@ -369,6 +374,53 @@ giveUpButton.Activated:Connect(function()
 	Net.Ask("GiveUp")
 end)
 
+-- hints (Daily only): press once to see the price, again to buy
+local hintCost = nil
+local hintArmed = false
+local function hintText()
+	hintButton.Text = hintArmed and ("BUY FOR " .. tostring(hintCost) .. "?") or ("HINT (" .. tostring(hintCost) .. " coins)")
+	local coins = Net.Data and Net.Data.Coins or 0
+	hintCoins.Text = "You have " .. coins .. " coins" .. (UI.IsGamepad() and "  ·  Y for a hint" or "")
+end
+local function showHintPattern(pattern)
+	if pattern then
+		secretLabel.Text = pattern
+		secretLabel.TextColor3 = C.Orange
+		UI.PopIn(secretLabel)
+	end
+end
+local function pressHint()
+	if not current or current.Done or not hintCost then
+		return
+	end
+	if not hintArmed then
+		hintArmed = true
+		hintText()
+		task.delay(3, function()
+			if hintArmed then
+				hintArmed = false
+				hintText()
+			end
+		end)
+		return
+	end
+	hintArmed = false
+	local result = Net.Ask("Hint")
+	hintText()
+	if result.Ok then
+		showHintPattern(result.Hint)
+		Notify.Toast("Hint: the secret word is " .. result.Hint, "gold")
+	else
+		Notify.Toast(result.Error or "Couldn't get a hint.", "error")
+	end
+end
+hintButton.Activated:Connect(pressHint)
+Net.ProfileChanged.Event:Connect(function()
+	if hintButton.Visible then
+		hintText()
+	end
+end)
+
 -- Controller: X jumps to the text box
 ContextActionService:BindAction("MW_Type", function(_, state)
 	if state == Enum.UserInputState.Begin and canType() then
@@ -377,6 +429,13 @@ ContextActionService:BindAction("MW_Type", function(_, state)
 	end
 	return Enum.ContextActionResult.Pass
 end, false, Enum.KeyCode.ButtonX)
+ContextActionService:BindAction("MW_Hint", function(_, state)
+	if state == Enum.UserInputState.Begin and hintButton.Visible and current and not current.Done then
+		pressHint()
+		return Enum.ContextActionResult.Sink
+	end
+	return Enum.ContextActionResult.Pass
+end, false, Enum.KeyCode.ButtonY)
 
 -- ===== Timer and countdown =====
 RunService.Heartbeat:Connect(function()
@@ -448,6 +507,12 @@ Net.MatchStart.OnClientEvent:Connect(function(info)
 	topLabel.Text, bottomLabel.Text = info.Left, info.Right
 	topDistance.Text, bottomDistance.Text = commas(info.LeftDistance or 0), commas(info.RightDistance or 0)
 	secretLabel.Text, secretLabel.TextColor3 = "? ? ? ? ?", C.Grey
+	hintCost, hintArmed = info.HintCost, false
+	hintButton.Visible, hintCoins.Visible = info.HintCost ~= nil, info.HintCost ~= nil
+	if hintCost then
+		hintText()
+	end
+	showHintPattern(info.Hint)
 	distanceLabel.Text, distanceLabel.TextColor3 = "The secret word is between these two!", C.Ink
 	warmthLabel.Text = ""
 	box.Text, box.TextEditable = "", true
@@ -593,6 +658,7 @@ Net.MatchEnd.OnClientEvent:Connect(function(info)
 	box:ReleaseFocus()
 	box.TextEditable = false
 	countdownLabel.Visible = false
+	hintButton.Visible, hintCoins.Visible = false, false
 	if info.Answer then
 		secretLabel.Text, secretLabel.TextColor3 = info.Answer, C.Gold
 	end
@@ -615,7 +681,8 @@ Net.MatchEnd.OnClientEvent:Connect(function(info)
 	resultTitle.Text, resultTitle.TextColor3 = title, color
 	answerLabel.Text = "The word was " .. tostring(info.Answer)
 	if info.Solved then
-		summaryLabel.Text = "You solved it in " .. info.Guesses .. " guesses" .. (info.Time and (" · " .. UI.FormatTime(info.Time)) or "")
+		local hints = info.Share and info.Share.Hints or 0
+		summaryLabel.Text = "You solved it in " .. info.Guesses .. " guesses" .. (info.Time and (" · " .. UI.FormatTime(info.Time)) or "") .. (hints > 0 and (" · " .. hints .. (hints == 1 and " hint" or " hints")) or "")
 	else
 		summaryLabel.Text = "Not solved this time (" .. info.Guesses .. " guesses)"
 	end
@@ -669,7 +736,7 @@ Net.MatchEnd.OnClientEvent:Connect(function(info)
 	shareText = nil
 	if info.Daily and info.Share then
 		local s = info.Share
-		shareText = "MIDDLE WORD " .. tostring(info.Difficulty) .. " Daily #" .. info.Daily .. ": " .. (s.Solved and (s.Guesses .. " guesses in " .. UI.FormatTime(s.Time)) or "not solved") .. " " .. squares(s.Distances or {}, s.Solved)
+		shareText = "MIDDLE WORD " .. tostring(info.Difficulty) .. " Daily #" .. info.Daily .. ": " .. (s.Solved and (s.Guesses .. " guesses in " .. UI.FormatTime(s.Time)) or "not solved") .. ((s.Hints or 0) > 0 and (" with " .. s.Hints .. (s.Hints == 1 and " hint" or " hints")) or "") .. " " .. squares(s.Distances or {}, s.Solved)
 	end
 	shareButton.Visible = shareText ~= nil
 	againButton.Visible = lastSetup ~= nil

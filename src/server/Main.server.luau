@@ -88,6 +88,13 @@ actions.Guess = function(player, text)
 	end
 	return match:Guess(player, text)
 end
+actions.Hint = function(player)
+	local match = Match.Of(player)
+	if not match then
+		return { Ok = false, Error = "You're not in a round." }
+	end
+	return match:Hint(player)
+end
 actions.GiveUp = function(player)
 	local match = Match.Of(player)
 	return { Ok = match ~= nil and match:GiveUp(player) }
