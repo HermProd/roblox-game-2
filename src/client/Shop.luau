@@ -1,5 +1,5 @@
--- The Store (chair crates), the Inventory (your chair skins) and the Robux shop (coin packs and
--- game passes), in one window with three tabs.
+-- The SHOP window (crates first, then everything that costs Robux below them, in one scrolling page)
+-- and the separate INVENTORY window (only what you own: chairs, perks, streak).
 -- Buying a crate asks the server, which takes the coins and rolls the skin; then the client plays a
 -- spinning reel that lands on what you got.
 local ContextActionService = game:GetService("ContextActionService")
@@ -224,105 +224,6 @@ local function skinCard(parent, skinId, size)
 	return card
 end
 
--- ===== The window =====
--- A dark purple checkered window with a big SHOP tag sticking out of the top-left corner and a
--- tilted red X in the top-right one.
-local PURPLE = Color3.fromRGB(44, 28, 78)
-local PURPLE_CHECK = Color3.fromRGB(56, 38, 98)
-local OUTLINE = Color3.fromRGB(20, 14, 35)
-local window = UI.Make("Frame", {
-	Name = "Store",
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.fromScale(0.5, 0.52),
-	Size = UDim2.fromOffset(840, 520),
-	BackgroundColor3 = PURPLE,
-	Visible = false,
-	ZIndex = 30,
-	Parent = UI.Root,
-})
-UI.Corner(window, 18)
-UI.Stroke(window, 6, OUTLINE)
-local checks = UI.Make("Frame", { BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromOffset(10, 10), Size = UDim2.new(1, -20, 1, -20), Parent = window })
-for cx = 0, 20 do
-	for cy = 0, 12 do
-		if (cx + cy) % 2 == 0 then
-			UI.Make("Frame", { BackgroundColor3 = PURPLE_CHECK, BorderSizePixel = 0, Position = UDim2.fromOffset(cx * 40, cy * 40), Size = UDim2.fromOffset(40, 40), Parent = checks })
-		end
-	end
-end
-local titleIcon = text({ Text = "🛒", Position = UDim2.fromOffset(-26, -40), Size = UDim2.fromOffset(78, 78), ZIndex = 3, Parent = window })
-titleIcon.Rotation = -12
-local titleLabel = text({ Text = "SHOP", Position = UDim2.fromOffset(52, -30), Size = UDim2.fromOffset(330, 58), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 3, Parent = window })
-titleLabel:FindFirstChildOfClass("UIStroke").Thickness = 4
-local coinsBox = UI.Make("Frame", { BackgroundColor3 = OUTLINE, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -60, 0, 16), Size = UDim2.fromOffset(170, 40), Parent = window })
-UI.Corner(coinsBox, 10)
-coinIcon(coinsBox, UDim2.fromOffset(6, 5), 30)
-local coinsText = text({ Text = "0", Position = UDim2.fromOffset(42, 4), Size = UDim2.new(1, -50, 1, -8), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.Gold, Parent = coinsBox })
-local closeButton = UI.Button({ Text = "X", Color = C.Red, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(58, 58), Rotation = 10, ZIndex = 3, Parent = window }, function()
-	Shop.Close()
-end)
-closeButton:FindFirstChildOfClass("UIStroke").Thickness = 4
-
-local pages = {}
-local tabs = {}
-local TAB_TITLES = { Crates = { "🛒", "SHOP", "Shop" }, Inventory = { "🎒", "INVENTORY", "Items" }, Robux = { "💎", "ROBUX SHOP" } }
--- the title badge uses the uploaded icon picture when there is one (else the emoji)
-local titleImage = UI.Make("ImageLabel", { BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit, Position = UDim2.fromOffset(-30, -44), Size = UDim2.fromOffset(86, 86), Rotation = -12, Visible = false, ZIndex = 3, Parent = window })
-local function showTab(name)
-	for tabName, page in pages do
-		page.Visible = tabName == name
-		tabs[tabName].BackgroundTransparency = tabName == name and 0 or 0.5
-	end
-	titleIcon.Text, titleLabel.Text = TAB_TITLES[name][1], TAB_TITLES[name][2]
-	local image = TAB_TITLES[name][3] and Config.IconImages and Config.IconImages[TAB_TITLES[name][3]]
-	titleImage.Visible = image ~= nil and image ~= ""
-	titleImage.Image = image or ""
-	titleIcon.Visible = not titleImage.Visible
-end
-tabs.Crates = UI.Button({ Name = "CratesTab", Text = "📦 CRATES", Color = C.Orange, Position = UDim2.fromOffset(22, 68), Size = UDim2.fromOffset(200, 46), Parent = window }, function()
-	showTab("Crates")
-end)
-tabs.Inventory = UI.Button({ Name = "InventoryTab", Text = "🎒 INVENTORY", Color = C.Purple, Position = UDim2.fromOffset(234, 68), Size = UDim2.fromOffset(220, 46), Parent = window }, function()
-	showTab("Inventory")
-end)
-tabs.Robux = UI.Button({ Name = "RobuxTab", Text = "💎 ROBUX", Color = C.Green, Position = UDim2.fromOffset(466, 68), Size = UDim2.fromOffset(200, 46), Parent = window }, function()
-	showTab("Robux")
-end)
-for name in tabs do
-	pages[name] = UI.Make("Frame", { Name = name .. "Page", BackgroundTransparency = 1, Position = UDim2.fromOffset(16, 126), Size = UDim2.new(1, -32, 1, -140), Visible = false, Parent = window })
-end
-
--- ===== Crates page =====
-local opening = false
-local openCrate -- (below)
-local infoLabel = text({
-	Text = "",
-	Position = UDim2.new(0, 12, 1, -62),
-	Size = UDim2.new(1, -24, 0, 54),
-	TextWrapped = true,
-	Font = Enum.Font.GothamBold,
-	Parent = pages.Crates,
-})
-local function showContents(crate)
-	local chances = Crates.Chances(crate)
-	local byRarity = {}
-	for _, id in crate.Skins do
-		local rarity = Crates.Skins[id].Rarity
-		byRarity[rarity] = (byRarity[rarity] or 0) + chances[id]
-	end
-	local parts = {}
-	for _, rarity in { "Common", "Rare", "Epic", "Legendary" } do
-		if byRarity[rarity] then
-			table.insert(parts, rarity .. " " .. (math.floor(byRarity[rarity] * 1000 + 0.5) / 10) .. "%")
-		end
-	end
-	local names = {}
-	for _, id in crate.Skins do
-		table.insert(names, Crates.Skins[id].Name)
-	end
-	infoLabel.Text = crate.Name .. ":  " .. table.concat(parts, "  ·  ") .. "  ·  Duplicates give " .. crate.Refund .. " coins back\n" .. table.concat(names, ", ")
-end
-
 -- The crate pictures: plain wood, shiny gold, then an animated galaxy
 local function crateArt(parent, crate)
 	local box = UI.Make("TextButton", { Text = "", AutoButtonColor = false, ClipsDescendants = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 62), Size = UDim2.fromOffset(118, 118), Selectable = false, ZIndex = 2, Parent = parent })
@@ -385,17 +286,244 @@ local function crateVisual(parent, crate)
 	box.AnchorPoint, box.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
 	return box
 end
-local floaters = {} -- { Frame, Glow, Phase } (store crates bobbing, glows pulsing)
 
+-- ===== The windows =====
+-- Two separate windows in the same glossy cartoon style as the side buttons:
+--   SHOP      = everything you can buy: CRATES first, then ROBUX ITEMS below (one scrolling page)
+--   INVENTORY = only what you already own (chairs, perks, rewards)
+-- Each is a dark navy rounded panel with layered borders, a soft drop shadow, a faint checker pattern,
+-- a colored name tag sticking out of the top-left (with that button's 3D icon) and a tilted red X.
+local NAVY = Color3.fromRGB(24, 30, 68)
+local NAVY_CHECK = Color3.fromRGB(30, 38, 82)
+local OUTLINE = Color3.fromRGB(12, 10, 30)
+local ROBUX_GREEN = Color3.fromRGB(60, 220, 90)
+local ROBUX_IMAGE = "rbxasset://textures/ui/common/robux.png" -- Roblox's own Robux symbol
+local coinsTexts = {}
+local windows = {}
+
+local function makeWindow(name, title, emoji, imageKey, accent)
+	local window = UI.Make("Frame", {
+		Name = name,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.53),
+		Size = UDim2.fromOffset(860, 560),
+		BackgroundColor3 = NAVY,
+		Visible = false,
+		ZIndex = 30,
+		Parent = UI.Root,
+	})
+	UI.Corner(window, 24)
+	UI.Stroke(window, 6, OUTLINE)
+	-- soft drop shadow (behind) and an inner colored rim (layered border)
+	local shadow = UI.Make("Frame", { BackgroundColor3 = OUTLINE, BackgroundTransparency = 0.55, Position = UDim2.fromOffset(8, 12), Size = UDim2.fromScale(1, 1), ZIndex = 0, Parent = window })
+	UI.Corner(shadow, 24)
+	local rim = UI.Make("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 1, -12), Parent = window })
+	UI.Corner(rim, 19)
+	UI.Stroke(rim, 3, accent:Lerp(Color3.new(1, 1, 1), 0.2)).Transparency = 0.35
+	-- faint checker pattern + a few soft colored blobs as background decoration
+	local deco = UI.Make("Frame", { BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromOffset(10, 10), Size = UDim2.new(1, -20, 1, -20), Parent = window })
+	for cx = 0, 21 do
+		for cy = 0, 13 do
+			if (cx + cy) % 2 == 0 then
+				UI.Make("Frame", { BackgroundColor3 = NAVY_CHECK, BorderSizePixel = 0, Position = UDim2.fromOffset(cx * 40, cy * 40), Size = UDim2.fromOffset(40, 40), Parent = deco })
+			end
+		end
+	end
+	for i, spot in { { 0.08, 0.85, 220 }, { 0.92, 0.2, 260 }, { 0.6, 1.05, 200 } } do
+		local blob = UI.Make("Frame", { BackgroundColor3 = i == 2 and accent or Color3.fromRGB(120, 90, 255), BackgroundTransparency = 0.88, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(spot[1], spot[2]), Size = UDim2.fromOffset(spot[3], spot[3]), Parent = deco })
+		UI.Corner(blob, spot[3] // 2)
+	end
+	-- the name tag: a tilted colored plate with the 3D icon
+	local tag = UI.Make("Frame", { BackgroundColor3 = accent, Position = UDim2.fromOffset(40, -26), Size = UDim2.fromOffset(250, 56), Rotation = -3, ZIndex = 3, Parent = window })
+	UI.Corner(tag, 16)
+	UI.Stroke(tag, 5, OUTLINE)
+	UI.Make("UIGradient", { Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 170, 170)), Rotation = 90, Parent = tag })
+	local tagText = text({ Text = title, Position = UDim2.fromOffset(62, 4), Size = UDim2.new(1, -72, 1, -8), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 4, Parent = tag })
+	tagText:FindFirstChildOfClass("UIStroke").Thickness = 4
+	local image = Config.IconImages and Config.IconImages[imageKey]
+	if image and image ~= "" then
+		UI.Make("ImageLabel", { Image = image, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit, Position = UDim2.fromOffset(-34, -30), Size = UDim2.fromOffset(100, 100), Rotation = -10, ZIndex = 5, Parent = tag })
+	else
+		text({ Text = emoji, Position = UDim2.fromOffset(-22, -18), Size = UDim2.fromOffset(76, 76), ZIndex = 5, Parent = tag }).Rotation = -10
+	end
+	-- coins (top right) and the close X
+	local coinsBox = UI.Make("Frame", { BackgroundColor3 = OUTLINE, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -62, 0, 16), Size = UDim2.fromOffset(170, 40), ZIndex = 3, Parent = window })
+	UI.Corner(coinsBox, 12)
+	coinIcon(coinsBox, UDim2.fromOffset(6, 5), 30).ZIndex = 3
+	table.insert(coinsTexts, text({ Text = "0", Position = UDim2.fromOffset(42, 4), Size = UDim2.new(1, -50, 1, -8), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.Gold, ZIndex = 3, Parent = coinsBox }))
+	local close = UI.Button({ Name = "Close" .. name, Text = "X", Color = C.Red, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -6, 0, 6), Size = UDim2.fromOffset(60, 60), Rotation = 10, ZIndex = 5, Parent = window }, function()
+		Shop.Close()
+	end)
+	close:FindFirstChildOfClass("UIStroke").Thickness = 4
+	local body = UI.Make("Frame", { Name = "Body", BackgroundTransparency = 1, Position = UDim2.fromOffset(18, 68), Size = UDim2.new(1, -36, 1, -84), ZIndex = 2, Parent = window })
+	table.insert(windows, window)
+	return window, body, close
+end
+
+local window, shopBody, closeButton = makeWindow("Store", "SHOP", "🏪", "Shop", Color3.fromRGB(255, 90, 80))
+local inventoryWindow, inventoryBody = makeWindow("Inventory", "INVENTORY", "🎒", "Items", Color3.fromRGB(70, 150, 255))
+
+-- The shop is one tall page you scroll down: CRATES, then ROBUX ITEMS
+local scroll = UI.Make("ScrollingFrame", {
+	Name = "ShopScroll",
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	Size = UDim2.fromScale(1, 1),
+	CanvasSize = UDim2.fromOffset(0, 960),
+	ScrollBarThickness = 10,
+	ScrollBarImageColor3 = Color3.fromRGB(255, 200, 70),
+	ScrollingDirection = Enum.ScrollingDirection.Y,
+	ZIndex = 2,
+	Parent = shopBody,
+})
+local CONTENT_W = 800
+
+-- a big section heading: a tilted colored banner with an icon, a title and a short line under it
+local function sectionHeader(y, color, icon, title, subtitle)
+	local banner = UI.Make("Frame", { BackgroundColor3 = color, Position = UDim2.fromOffset(6, y), Size = UDim2.fromOffset(CONTENT_W - 16, 56), ZIndex = 3, Parent = scroll })
+	UI.Corner(banner, 16)
+	UI.Stroke(banner, 4, OUTLINE)
+	UI.Make("UIGradient", { Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(175, 175, 175)), Rotation = 90, Parent = banner })
+	local shine = UI.Make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.75, BorderSizePixel = 0, Position = UDim2.fromOffset(10, 5), Size = UDim2.new(1, -20, 0, 14), ZIndex = 3, Parent = banner })
+	UI.Corner(shine, 7)
+	local iconHolder = UI.Make("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(10, -8), Size = UDim2.fromOffset(64, 64), ZIndex = 4, Parent = banner })
+	icon(iconHolder)
+	local t = text({ Text = title, Position = UDim2.fromOffset(84, 4), Size = UDim2.fromOffset(300, 48), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 4, Parent = banner })
+	t:FindFirstChildOfClass("UIStroke").Thickness = 3.5
+	local sub = text({ Text = subtitle, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 14), Size = UDim2.fromOffset(380, 28), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 4, Parent = banner })
+	sub.Font = Enum.Font.GothamBold
+	return banner
+end
+
+-- ===== SECTION 1: CRATES =====
+local opening = false
+local openCrate -- (below)
+local floaters = {} -- { Frame, Glow, Phase, Y } (crates bobbing, glows pulsing)
 local firstPurchase = nil
-local TIER_STROKES = { Color3.fromRGB(150, 95, 50), Color3.fromRGB(255, 205, 60), Color3.new(1, 1, 1) }
+local TIER_STROKES = { Color3.fromRGB(205, 140, 80), Color3.fromRGB(255, 205, 60), Color3.new(1, 1, 1) }
+local TIER_COLORS = { Color3.fromRGB(150, 95, 50), Color3.fromRGB(210, 150, 20), Color3.fromRGB(120, 60, 220) }
+local RARITY_ORDER = { "Common", "Rare", "Epic", "Legendary" }
+
+-- chance of each rarity in a crate (0-1)
+local function rarityChances(crate)
+	local chances = Crates.Chances(crate)
+	local byRarity = {}
+	for _, id in crate.Skins do
+		local rarity = Crates.Skins[id].Rarity
+		byRarity[rarity] = (byRarity[rarity] or 0) + chances[id]
+	end
+	return byRarity
+end
+local function percent(x)
+	return (math.floor(x * 1000 + 0.5) / 10) .. "%"
+end
+-- a bar split into the rarity colors (wider = more likely)
+local function rarityBar(parent, crate, position, width)
+	local byRarity = rarityChances(crate)
+	local bar = UI.Make("Frame", { BackgroundColor3 = OUTLINE, ClipsDescendants = true, Position = position, Size = UDim2.fromOffset(width, 14), ZIndex = 3, Parent = parent })
+	UI.Corner(bar, 7)
+	UI.Stroke(bar, 2, OUTLINE)
+	local x = 0
+	for _, rarity in RARITY_ORDER do
+		local share = byRarity[rarity] or 0
+		if share > 0 then
+			UI.Make("Frame", { BackgroundColor3 = Crates.Rarities[rarity].Color, BorderSizePixel = 0, Position = UDim2.fromScale(x, 0), Size = UDim2.fromScale(share, 1), ZIndex = 3, Parent = bar })
+			x += share
+		end
+	end
+	return bar
+end
+
+-- The crate details window (opens when you click a crate): its chairs, the odds, and a big OPEN button
+local details = UI.Make("TextButton", { Name = "CrateDetails", Text = "", AutoButtonColor = false, BackgroundColor3 = OUTLINE, BackgroundTransparency = 0.35, Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 40, Parent = window })
+UI.Corner(details, 24)
+-- (Active so clicks on the panel itself don't fall through to the backdrop, which closes it)
+local detailsPanel = UI.Make("Frame", { Active = true, BackgroundColor3 = NAVY, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(700, 470), ZIndex = 41, Parent = details })
+UI.Corner(detailsPanel, 22)
+local detailsStroke = UI.Stroke(detailsPanel, 6, OUTLINE)
+local detailsContent = UI.Make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 41, Parent = detailsPanel })
+local function closeDetails()
+	details.Visible = false
+	UI.Select(firstPurchase)
+end
+UI.Button({ Name = "CloseCrateDetails", Text = "X", Color = C.Red, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -6, 0, 6), Size = UDim2.fromOffset(52, 52), Rotation = 10, ZIndex = 45, Parent = detailsPanel }, closeDetails)
+details.Activated:Connect(closeDetails)
+local detailsOpen -- (the OPEN button of the crate shown)
+local function showDetails(crate)
+	for _, child in detailsContent:GetChildren() do
+		child:Destroy()
+	end
+	detailsStroke.Color = TIER_STROKES[crate.Tier]
+	local z = 42
+	-- left: the crate, floating in its glow, with its name and the odds
+	local glowFrame = UI.Make("Frame", { BackgroundColor3 = TIER_STROKES[crate.Tier], BackgroundTransparency = 0.5, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(150, 140), Size = UDim2.fromOffset(190, 190), ZIndex = z, Parent = detailsContent })
+	UI.Corner(glowFrame, 95)
+	UI.Make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.7, 0.85), NumberSequenceKeypoint.new(1, 1) }), Parent = glowFrame })
+	local holder = UI.Make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(150, 140), Size = UDim2.fromOffset(150, 150), ZIndex = z + 1, Parent = detailsContent })
+	local box = crateVisual(holder, crate)
+	box.ZIndex = z + 1
+	UI.Make("UIScale", { Scale = 1.35, Parent = box })
+	table.insert(floaters, { Frame = holder, Glow = glowFrame, Phase = 0, Y = 140, X = 150, Offset = true })
+	text({ Text = crate.Name, Position = UDim2.fromOffset(20, 18), Size = UDim2.fromOffset(260, 36), ZIndex = z + 2, Parent = detailsContent })
+	local byRarity = rarityChances(crate)
+	local y = 236
+	for _, rarity in RARITY_ORDER do
+		if byRarity[rarity] then
+			local chip = UI.Make("Frame", { BackgroundColor3 = Crates.Rarities[rarity].Color, Position = UDim2.fromOffset(40, y), Size = UDim2.fromOffset(220, 28), ZIndex = z, Parent = detailsContent })
+			UI.Corner(chip, 10)
+			UI.Stroke(chip, 3, OUTLINE)
+			text({ Text = rarity, Position = UDim2.fromOffset(10, 2), Size = UDim2.fromOffset(120, 24), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = z + 1, Parent = chip })
+			text({ Text = percent(byRarity[rarity]), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 2), Size = UDim2.fromOffset(80, 24), TextXAlignment = Enum.TextXAlignment.Right, ZIndex = z + 1, Parent = chip })
+			y += 34
+		end
+	end
+	local refund = text({ Text = "Already have it? +" .. crate.Refund .. " coins back", Position = UDim2.fromOffset(20, y + 2), Size = UDim2.fromOffset(260, 22), ZIndex = z, Parent = detailsContent })
+	refund.Font = Enum.Font.GothamBold
+	-- right: every chair inside (owned ones get a check mark)
+	text({ Text = "CHAIRS INSIDE", Position = UDim2.fromOffset(300, 18), Size = UDim2.fromOffset(360, 34), TextColor3 = TIER_STROKES[crate.Tier], ZIndex = z, Parent = detailsContent })
+	for i, id in crate.Skins do
+		local column, row = (i - 1) % 4, (i - 1) // 4
+		local card = skinCard(detailsContent, id, UDim2.fromOffset(86, 108))
+		card.Position = UDim2.fromOffset(300 + column * 94, 60 + row * 116)
+		card.ZIndex = z
+		for _, d in card:GetDescendants() do
+			if d:IsA("GuiObject") then
+				local current = d.ZIndex
+				d.ZIndex = z + (type(current) == "number" and current or 1) -- (keeps the card's own layering, above the panel)
+			end
+		end
+		if Net.Data and Net.Data.Skins and Net.Data.Skins[id] then
+			text({ Text = "✓", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 4, 0, -6), Size = UDim2.fromOffset(28, 28), TextColor3 = ROBUX_GREEN, ZIndex = z + 3, Parent = card })
+		end
+	end
+	-- the big OPEN button with the price
+	detailsOpen = UI.Button({ Name = "OpenCrate", Text = "OPEN  ·  " .. Format.Number(crate.Price), Color = C.Green, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), Size = UDim2.fromOffset(340, 64), ZIndex = z + 2, Parent = detailsContent }, function()
+		details.Visible = false
+		openCrate(crate)
+	end)
+	detailsOpen:FindFirstChildOfClass("UIStroke").Thickness = 4
+	coinIcon(detailsOpen, UDim2.new(1, -46, 0.5, -15), 30).ZIndex = z + 3
+	UI.PopIn(detailsPanel)
+	details.Visible = true
+	UI.Select(detailsOpen)
+end
+
+sectionHeader(0, Color3.fromRGB(255, 150, 40), function(holder)
+	local mini = UI.Make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(64, 64), ZIndex = 5, Parent = holder })
+	local box = crateVisual(mini, Crates.List[1])
+	box.ZIndex = 5
+	UI.Make("UIScale", { Scale = 0.5, Parent = box })
+	mini.Rotation = -10
+end, "CRATES", "Click a crate to see what's inside!")
+
+local CRATE_Y = 70
 for i, crate in Crates.List do
-	local card = UI.Make("Frame", { BackgroundColor3 = CARD, Position = UDim2.fromOffset(12 + (i - 1) * 266, 6), Size = UDim2.fromOffset(252, 302), Parent = pages.Crates })
-	UI.Corner(card, 14)
-	local stroke = UI.Stroke(card, 4, TIER_STROKES[crate.Tier])
-	if crate.Tier == 2 then
-		UI.Make("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(90, 80, 60), CARD), Rotation = 90, Parent = card })
-	elseif crate.Tier == 3 then
+	-- the whole card is clickable (opens the crate's details); PURCHASE buys and opens it right away
+	local card = UI.Make("TextButton", { Name = "Crate" .. crate.Tier, Text = "", AutoButtonColor = false, Selectable = false, BackgroundColor3 = Color3.new(1, 1, 1), Position = UDim2.fromOffset(6 + (i - 1) * 264, CRATE_Y), Size = UDim2.fromOffset(250, 336), ZIndex = 2, Parent = scroll })
+	UI.Corner(card, 18)
+	local stroke = UI.Stroke(card, 5, TIER_STROKES[crate.Tier])
+	local cardScale = UI.Make("UIScale", { Parent = card })
+	if crate.Tier == 3 then
 		card.BackgroundColor3 = Color3.fromRGB(150, 150, 170)
 		galaxyGradient(card, 20)
 		stars(card, 12)
@@ -405,83 +533,167 @@ for i, crate in Crates.List do
 			ColorSequenceKeypoint.new(1, Color3.fromRGB(80, 220, 255)),
 		}), Parent = stroke })
 		table.insert(spinners, { Gradient = strokeGradient, Speed = 90 })
-		local badge = text({ Text = "NEW CHAIRS!", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(90, 20), TextColor3 = Color3.fromRGB(140, 240, 255), ZIndex = 3, Parent = card })
+		local badge = text({ Text = "BEST CHAIRS!", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(96, 20), TextColor3 = Color3.fromRGB(140, 240, 255), ZIndex = 4, Parent = card })
 		badge.Rotation = 8
+	else
+		UI.Make("UIGradient", { Color = ColorSequence.new(TIER_COLORS[crate.Tier]:Lerp(Color3.new(1, 1, 1), 0.15), TIER_COLORS[crate.Tier]:Lerp(NAVY, 0.6)), Rotation = 90, Parent = card })
 	end
-	text({ Text = "TIER " .. crate.Tier, Position = UDim2.fromOffset(8, 6), Size = UDim2.new(1, -16, 0, 20), TextColor3 = TIER_STROKES[crate.Tier], ZIndex = 2, Parent = card })
-	text({ Text = crate.Name, Position = UDim2.fromOffset(8, 26), Size = UDim2.new(1, -16, 0, 30), ZIndex = 2, Parent = card })
-	-- the crate: a soft glow behind it, and it floats gently up and down
+	-- glossy top shine
+	local shine = UI.Make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.82, BorderSizePixel = 0, Position = UDim2.fromOffset(10, 6), Size = UDim2.new(1, -20, 0, 40), ZIndex = 2, Parent = card })
+	UI.Corner(shine, 14)
+	text({ Text = "TIER " .. crate.Tier, Position = UDim2.fromOffset(10, 8), Size = UDim2.new(1, -20, 0, 20), TextColor3 = TIER_STROKES[crate.Tier], ZIndex = 3, Parent = card })
+	text({ Text = crate.Name, Position = UDim2.fromOffset(10, 28), Size = UDim2.new(1, -20, 0, 32), ZIndex = 3, Parent = card })
+	-- the crate: a soft glow behind it, floating gently up and down
 	local glowColor = ({ Color3.fromRGB(255, 190, 110), Color3.fromRGB(255, 220, 80), Color3.fromRGB(200, 120, 255) })[crate.Tier]
-	local glowFrame = UI.Make("Frame", { BackgroundColor3 = glowColor, BackgroundTransparency = 0.5, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 132), Size = UDim2.fromOffset(150, 150), ZIndex = 1, Parent = card })
-	UI.Corner(glowFrame, 75)
+	local glowFrame = UI.Make("Frame", { BackgroundColor3 = glowColor, BackgroundTransparency = 0.5, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 132), Size = UDim2.fromOffset(160, 160), ZIndex = 2, Parent = card })
+	UI.Corner(glowFrame, 80)
 	UI.Make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.7, 0.85), NumberSequenceKeypoint.new(1, 1) }), Parent = glowFrame })
-	local holder = UI.Make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 132), Size = UDim2.fromOffset(150, 150), ZIndex = 2, Parent = card })
+	local holder = UI.Make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 132), Size = UDim2.fromOffset(150, 150), ZIndex = 3, Parent = card })
 	local box = crateVisual(holder, crate)
+	box.ZIndex = 3
 	UI.Make("UIScale", { Scale = 1.2, Parent = box })
-	table.insert(floaters, { Frame = holder, Glow = glowFrame, Phase = i * 1.3 })
-	local function hover()
-		showContents(crate)
-	end
-	box.MouseEnter:Connect(hover)
-	if box:IsA("GuiButton") then
-		box.Activated:Connect(hover)
-	end
-	-- price (its own row) and the PURCHASE button at the bottom
-	local priceRow = UI.Make("Frame", { BackgroundColor3 = NAVY_DARK, BackgroundTransparency = 0.25, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 214), Size = UDim2.fromOffset(140, 34), ZIndex = 2, Parent = card })
+	table.insert(floaters, { Frame = holder, Glow = glowFrame, Phase = i * 1.3, Y = 132 })
+	-- rarity info: the colored odds bar, the best chance, and how many chairs
+	rarityBar(card, crate, UDim2.fromOffset(20, 214), 210)
+	local byRarity = rarityChances(crate)
+	local info = text({ Text = #crate.Skins .. " chairs  ·  Legendary " .. percent(byRarity.Legendary or 0), Position = UDim2.fromOffset(10, 232), Size = UDim2.new(1, -20, 0, 20), TextColor3 = Crates.Rarities.Legendary.Color, ZIndex = 3, Parent = card })
+	info.Font = Enum.Font.GothamBold
+	-- price
+	local priceRow = UI.Make("Frame", { BackgroundColor3 = OUTLINE, BackgroundTransparency = 0.2, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 256), Size = UDim2.fromOffset(140, 30), ZIndex = 3, Parent = card })
 	UI.Corner(priceRow, 10)
-	coinIcon(priceRow, UDim2.fromOffset(8, 4), 26).ZIndex = 3
-	text({ Text = Format.Number(crate.Price), Position = UDim2.fromOffset(40, 2), Size = UDim2.new(1, -48, 1, -4), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.Gold, ZIndex = 3, Parent = priceRow })
-	local buy = UI.Button({ Name = i == 1 and "FirstPurchase" or ("Purchase" .. crate.Tier), Text = "PURCHASE", Color = C.Green, Position = UDim2.new(0, 12, 1, -48), Size = UDim2.new(1, -24, 0, 40), ZIndex = 2, Parent = card }, function()
+	coinIcon(priceRow, UDim2.fromOffset(8, 3), 24).ZIndex = 4
+	text({ Text = Format.Number(crate.Price), Position = UDim2.fromOffset(38, 1), Size = UDim2.new(1, -46, 1, -2), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.Gold, ZIndex = 4, Parent = priceRow })
+	local buy = UI.Button({ Name = i == 1 and "FirstPurchase" or ("Purchase" .. crate.Tier), Text = "PURCHASE", Color = C.Green, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -24, 0, 40), ZIndex = 4, Parent = card }, function()
 		openCrate(crate)
 	end)
-	buy.MouseEnter:Connect(function()
-		showContents(crate)
+	buy:FindFirstChildOfClass("UIStroke").Thickness = 4
+	card.Activated:Connect(function()
+		showDetails(crate)
+	end)
+	-- hover: the card pops up a little (smoothly)
+	local function hover(on)
+		UI.Tween(cardScale, 0.2, { Scale = on and 1.04 or 1 }, Enum.EasingStyle.Back)
+		UI.Tween(stroke, 0.2, { Thickness = on and 7 or 5 })
+	end
+	card.MouseEnter:Connect(function()
+		hover(true)
+	end)
+	card.MouseLeave:Connect(function()
+		hover(false)
 	end)
 	buy.SelectionGained:Connect(function()
-		showContents(crate)
+		hover(true)
+	end)
+	buy.SelectionLost:Connect(function()
+		hover(false)
 	end)
 	if i == 1 then
 		firstPurchase = buy
 	end
 end
-showContents(Crates.List[1])
 task.spawn(function()
 	while true do
 		if window.Visible then
 			local t = os.clock()
 			for _, f in floaters do
-				f.Frame.Position = UDim2.new(0.5, 0, 0, 132 + math.sin(t * 2 + f.Phase) * 6)
-				f.Frame.Rotation = math.sin(t * 1.3 + f.Phase) * 3
-				f.Glow.BackgroundTransparency = 0.45 + math.sin(t * 2.5 + f.Phase) * 0.15
+				if f.Frame.Parent then
+					local y = f.Y + math.sin(t * 2 + f.Phase) * 6
+					f.Frame.Position = f.Offset and UDim2.fromOffset(f.X, y) or UDim2.new(0.5, 0, 0, y)
+					f.Frame.Rotation = math.sin(t * 1.3 + f.Phase) * 3
+					f.Glow.BackgroundTransparency = 0.45 + math.sin(t * 2.5 + f.Phase) * 0.15
+				end
+			end
+			for i = #floaters, 1, -1 do
+				if not floaters[i].Frame.Parent then
+					table.remove(floaters, i)
+				end
 			end
 		end
 		task.wait(0.03)
 	end
 end)
 
--- ===== Robux page: a big 2x Coins banner, then the VIP pass and the coin packs =====
+-- ===== SECTION 2: ROBUX ITEMS =====
 -- Pressing a price opens Roblox's own buy window. The server gives the coins/pass once Roblox says you paid.
+-- Premium touches: floating, turning Robux symbols, a green glow around every card, a few twinkling
+-- sparkles, price buttons that gently pulse and shine, cards that bounce up when you point at them, a ripple
+-- when you press a price, and a big confirmation when a purchase goes through.
 local localPlayer = Players.LocalPlayer
 local firstPack = nil
-local PRICE_GREEN = Color3.fromRGB(40, 170, 50)
+local PRICE_GREEN = Color3.fromRGB(40, 180, 60)
+local ROBUX_Y = CRATE_Y + 336 + 28
+local robuxFx = { Floaters = {}, Glows = {}, Sparkles = {}, Buttons = {}, Reveal = {} }
 
 local function shade(color, amount)
 	return color:Lerp(Color3.new(0, 0, 0), amount)
 end
+local function robuxIcon(parent, props)
+	local icon = UI.Make("ImageLabel", { Image = ROBUX_IMAGE, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit, ImageColor3 = Color3.new(1, 1, 1), Parent = parent })
+	for key, value in props do
+		icon[key] = value
+	end
+	return icon
+end
+
+local robuxHeader = sectionHeader(ROBUX_Y, ROBUX_GREEN, function(holder)
+	local r = robuxIcon(holder, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(52, 52), ZIndex = 5 })
+	table.insert(robuxFx.Floaters, { Frame = r, Base = UDim2.fromScale(0.5, 0.5), Phase = 0, Spin = 25 })
+end, "ROBUX ITEMS", "Coins and passes to power up!")
+robuxHeader.Name = "RobuxSection"
+-- the glowing green panel all the Robux items sit in
+local robuxPanel = UI.Make("Frame", { Name = "RobuxPanel", BackgroundColor3 = Color3.fromRGB(16, 52, 40), Position = UDim2.fromOffset(6, ROBUX_Y + 66), Size = UDim2.fromOffset(CONTENT_W - 16, 398), ZIndex = 2, Parent = scroll })
+UI.Corner(robuxPanel, 20)
+local panelGlow = UI.Stroke(robuxPanel, 5, ROBUX_GREEN)
+table.insert(robuxFx.Glows, { Stroke = panelGlow, Phase = 0 })
+UI.Make("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(40, 120, 80), Color3.fromRGB(14, 40, 34)), Rotation = 90, Parent = robuxPanel })
+local panelDeco = UI.Make("Frame", { BackgroundTransparency = 1, ClipsDescendants = true, Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = robuxPanel })
+-- big faint Robux symbols drifting in the background
+for i, spot in { { 0.05, 0.15, 70 }, { 0.42, 0.04, 46 }, { 0.97, 0.55, 80 }, { 0.3, 0.97, 60 }, { 0.72, 0.9, 50 } } do
+	local r = robuxIcon(panelDeco, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(spot[1], spot[2]), Size = UDim2.fromOffset(spot[3], spot[3]), ImageTransparency = 0.82, ZIndex = 2 })
+	table.insert(robuxFx.Floaters, { Frame = r, Base = r.Position, Phase = i * 1.7, Spin = (i % 2 == 0 and -1 or 1) * 15 })
+end
+
 local function priceButton(parent, name, robux, props)
-	local button = UI.Button({ Name = name, Text = "R$" .. Format.Number(robux), Color = PRICE_GREEN, ZIndex = 3, Parent = parent })
+	-- a glow behind the button that pulses, and a shine that sweeps across it now and then
+	-- (centered on the button: same spot, measured from the button's middle)
+	local anchor = props.AnchorPoint or Vector2.new(0, 0)
+	local size = props.Size
+	local middle = props.Position + UDim2.new((0.5 - anchor.X) * size.X.Scale, (0.5 - anchor.X) * size.X.Offset, (0.5 - anchor.Y) * size.Y.Scale, (0.5 - anchor.Y) * size.Y.Offset)
+	local glowBack = UI.Make("Frame", { BackgroundColor3 = ROBUX_GREEN, BackgroundTransparency = 0.6, AnchorPoint = Vector2.new(0.5, 0.5), Position = middle, Size = size, ZIndex = 3, Parent = parent })
+	UI.Corner(glowBack, 14)
+	local button = UI.Button({ Name = name, Text = Format.Number(robux), Color = PRICE_GREEN, ClipsDescendants = true, ZIndex = 4, Parent = parent })
 	for key, value in props do
 		button[key] = value
 	end
 	button:FindFirstChildOfClass("UIStroke").Thickness = 4
+	button:FindFirstChildOfClass("UIPadding").PaddingLeft = UDim.new(0, 40)
+	robuxIcon(button, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, -34, 0.5, 0), Size = UDim2.fromOffset(28, 28), ZIndex = 5 })
+	UI.Make("UIGradient", { Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(190, 190, 190)), Rotation = 90, Parent = button })
+	local sweep = UI.Make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.6, BorderSizePixel = 0, Position = UDim2.new(-0.3, 0, -0.5, 0), Size = UDim2.new(0, 18, 2, 0), Rotation = 20, ZIndex = 5, Parent = button })
+	button:SetAttribute("Robux", robux)
+	-- pressing: a ripple ring grows out of the button
+	button.Activated:Connect(function()
+		local ring = UI.Make("Frame", { BackgroundTransparency = 1, AnchorPoint = button.AnchorPoint, Position = button.Position, Size = button.Size, ZIndex = 6, Parent = parent })
+		UI.Corner(ring, 14)
+		local ringStroke = UI.Stroke(ring, 4, Color3.fromRGB(190, 255, 200))
+		UI.Tween(ring, 0.45, { Size = button.Size + UDim2.fromOffset(30, 24) })
+		UI.Tween(ringStroke, 0.45, { Transparency = 1 })
+		task.delay(0.5, function()
+			ring:Destroy()
+		end)
+	end)
+	table.insert(robuxFx.Buttons, { Button = button, Glow = glowBack, Sweep = sweep, Phase = #robuxFx.Buttons * 0.7 })
 	return button
+end
+local function isPrice(button)
+	return button:GetAttribute("Robux") ~= nil and button.Text ~= "OWNED ✓" and button.Text ~= "SOON"
 end
 -- the real price from Roblox (the Config one shows until it loads)
 local function realPrice(button, id, infoType)
 	task.spawn(function()
 		local ok, info = pcall(MarketplaceService.GetProductInfo, MarketplaceService, id, infoType)
-		if ok and info and info.PriceInRobux and button.Text:sub(1, 2) == "R$" then
-			button.Text = "R$" .. Format.Number(info.PriceInRobux)
+		if ok and info and info.PriceInRobux and isPrice(button) then
+			button.Text = Format.Number(info.PriceInRobux)
 		end
 	end)
 end
@@ -493,23 +705,58 @@ local function setUp(button, id, infoType)
 		realPrice(button, id, infoType)
 	end
 end
--- a bright card with a darker outline and a lighter top
-local function colorCard(parent, color, position, size)
-	local card = UI.Make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), Position = position, Size = size, Parent = parent })
-	UI.Corner(card, 14)
-	UI.Stroke(card, 4, shade(color, 0.6))
+-- a bright card with a darker outline, a lighter top, a green glow around it, sparkles, and a hover bounce
+local function colorCard(name, color, position, size)
+	local glowRing = UI.Make("Frame", { BackgroundColor3 = ROBUX_GREEN, BackgroundTransparency = 0.75, Position = position - UDim2.fromOffset(5, 5), Size = size + UDim2.fromOffset(10, 10), ZIndex = 2, Parent = robuxPanel })
+	UI.Corner(glowRing, 19)
+	local card = UI.Make("TextButton", { Name = name, Text = "", AutoButtonColor = false, Selectable = false, BackgroundColor3 = Color3.new(1, 1, 1), Position = position, Size = size, ZIndex = 3, Parent = robuxPanel })
+	UI.Corner(card, 16)
+	local stroke = UI.Stroke(card, 4, shade(color, 0.6))
 	UI.Make("UIGradient", { Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.3), shade(color, 0.15)), Rotation = 90, Parent = card })
-	return card
+	local shine = UI.Make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.8, BorderSizePixel = 0, Position = UDim2.fromOffset(8, 5), Size = UDim2.new(1, -16, 0, 30), ZIndex = 3, Parent = card })
+	UI.Corner(shine, 12)
+	table.insert(robuxFx.Glows, { Ring = glowRing, Phase = #robuxFx.Glows * 0.9 })
+	for s = 1, 2 do
+		local sparkle = text({ Text = "✦", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(s == 1 and 0.12 or 0.88, 0, 0, s == 1 and 16 or 46), Size = UDim2.fromOffset(16, 16), TextColor3 = Color3.fromRGB(230, 255, 210), ZIndex = 6, Parent = card })
+		table.insert(robuxFx.Sparkles, { Label = sparkle, Phase = s * 1.4 + #robuxFx.Sparkles * 0.6 })
+	end
+	local scale = UI.Make("UIScale", { Parent = card })
+	local function hover(on)
+		UI.Tween(scale, 0.25, { Scale = on and 1.06 or 1 }, Enum.EasingStyle.Back)
+		UI.Tween(glowRing, 0.25, { BackgroundTransparency = on and 0.35 or 0.75 })
+		UI.Tween(stroke, 0.25, { Thickness = on and 6 or 4 })
+	end
+	card.MouseEnter:Connect(function()
+		hover(true)
+	end)
+	card.MouseLeave:Connect(function()
+		hover(false)
+	end)
+	-- the cards slide and fade in the first time you scroll to them
+	table.insert(robuxFx.Reveal, { Card = card, Home = position, Shown = false, Glow = glowRing })
+	return card, hover
 end
 local function bigCoin(parent, position, size, label)
 	local coin = coinIcon(parent, position, size)
-	coin.ZIndex = 2
+	coin.ZIndex = 4
 	local l = coin:FindFirstChildOfClass("TextLabel")
-	l.ZIndex = 2
+	l.ZIndex = 4
 	if label then
 		l.Text = label
 	end
 	return coin
+end
+-- the price button of a card also bounces the card while it's selected (controller)
+local function linkHover(button, hover)
+	button.MouseEnter:Connect(function()
+		hover(true)
+	end)
+	button.SelectionGained:Connect(function()
+		hover(true)
+	end)
+	button.SelectionLost:Connect(function()
+		hover(false)
+	end)
 end
 
 local passButtons = {} -- [key] = button
@@ -530,6 +777,12 @@ local function passButton(key, button)
 		if localPlayer:GetAttribute(key) == true then
 			button.Text = "OWNED ✓"
 			button.BackgroundColor3 = C.Grey
+			button:FindFirstChildOfClass("UIPadding").PaddingLeft = UDim.new(0, 8)
+			for _, child in button:GetChildren() do
+				if child:IsA("ImageLabel") then
+					child.Visible = false
+				end
+			end
 		end
 	end
 	localPlayer:GetAttributeChangedSignal(key):Connect(showOwned)
@@ -539,43 +792,46 @@ end
 -- the banner: 2x Coins
 do
 	local pass = Config.GamePasses.DoubleCoins
-	local banner = colorCard(pages.Robux, Color3.fromRGB(60, 210, 40), UDim2.fromOffset(12, 6), UDim2.fromOffset(784, 118))
+	local banner, hover = colorCard("DoubleCoinsCard", Color3.fromRGB(60, 210, 40), UDim2.fromOffset(14, 14), UDim2.fromOffset(756, 120))
 	stars(banner, 10)
-	local coin = bigCoin(banner, UDim2.fromOffset(20, 9), 100, "2x")
+	local coin = bigCoin(banner, UDim2.fromOffset(20, 10), 100, "2x")
 	coin.Rotation = -10
-	text({ Text = pass.Name .. "!", Position = UDim2.fromOffset(140, 6), Size = UDim2.fromOffset(330, 54), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2, Parent = banner })
-	text({ Text = "x1", Position = UDim2.fromOffset(150, 64), Size = UDim2.fromOffset(60, 44), ZIndex = 2, Parent = banner })
-	text({ Text = "➡", Position = UDim2.fromOffset(212, 68), Size = UDim2.fromOffset(44, 36), TextColor3 = Color3.fromRGB(170, 240, 255), ZIndex = 2, Parent = banner })
-	text({ Text = "x2", Position = UDim2.fromOffset(258, 58), Size = UDim2.fromOffset(84, 54), TextColor3 = Color3.fromRGB(255, 225, 40), ZIndex = 2, Parent = banner })
-	local about = text({ Text = pass.Description, Position = UDim2.fromOffset(360, 16), Size = UDim2.fromOffset(240, 86), TextWrapped = true, Font = Enum.Font.GothamBold, TextScaled = false, TextSize = 15, ZIndex = 2, Parent = banner })
+	text({ Text = pass.Name .. "!", Position = UDim2.fromOffset(140, 6), Size = UDim2.fromOffset(300, 54), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 4, Parent = banner })
+	text({ Text = "x1", Position = UDim2.fromOffset(150, 64), Size = UDim2.fromOffset(60, 44), ZIndex = 4, Parent = banner })
+	text({ Text = "➡", Position = UDim2.fromOffset(212, 68), Size = UDim2.fromOffset(44, 36), TextColor3 = Color3.fromRGB(170, 240, 255), ZIndex = 4, Parent = banner })
+	text({ Text = "x2", Position = UDim2.fromOffset(258, 58), Size = UDim2.fromOffset(84, 54), TextColor3 = Color3.fromRGB(255, 225, 40), ZIndex = 4, Parent = banner })
+	local about = text({ Text = pass.Description, Position = UDim2.fromOffset(350, 16), Size = UDim2.fromOffset(220, 88), TextWrapped = true, Font = Enum.Font.GothamBold, TextScaled = false, TextSize = 15, ZIndex = 4, Parent = banner })
 	about.TextXAlignment = Enum.TextXAlignment.Left
-	local button = priceButton(banner, "PassDoubleCoins", pass.Robux, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -14), Size = UDim2.fromOffset(150, 50) })
+	local button = priceButton(banner, "PassDoubleCoins", pass.Robux, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -18), Size = UDim2.fromOffset(164, 56) })
 	passButton("DoubleCoins", button)
+	linkHover(button, hover)
 	firstPack = button
 end
 
 -- the cards: VIP, then the coin packs (more coins per Robux in the bigger ones)
 local CARD_COLORS = { Color3.fromRGB(255, 150, 20), Color3.fromRGB(40, 160, 255), Color3.fromRGB(40, 200, 120), Color3.fromRGB(160, 80, 240), Color3.fromRGB(240, 70, 110) }
-local function smallCard(i)
-	local card = colorCard(pages.Robux, CARD_COLORS[i], UDim2.fromOffset(12 + (i - 1) * 159, 136), UDim2.fromOffset(148, 228))
-	return card
+local function smallCard(i, name)
+	return colorCard(name, CARD_COLORS[i], UDim2.fromOffset(14 + (i - 1) * 152, 150), UDim2.fromOffset(140, 232))
 end
 local function cardText(card, name, about, aboutColor)
-	text({ Text = name, Position = UDim2.fromOffset(6, 112), Size = UDim2.new(1, -12, 0, 28), ZIndex = 2, Parent = card })
-	text({ Text = about, Position = UDim2.fromOffset(8, 140), Size = UDim2.new(1, -16, 0, 34), TextWrapped = true, Font = Enum.Font.GothamBold, TextColor3 = aboutColor or C.White, ZIndex = 2, Parent = card })
+	text({ Text = name, Position = UDim2.fromOffset(6, 114), Size = UDim2.new(1, -12, 0, 28), ZIndex = 4, Parent = card })
+	text({ Text = about, Position = UDim2.fromOffset(8, 142), Size = UDim2.new(1, -16, 0, 34), TextWrapped = true, Font = Enum.Font.GothamBold, TextColor3 = aboutColor or C.White, ZIndex = 4, Parent = card })
 end
+local productNames = {} -- [productId] = { Name, Coins } (for the confirmation)
 do
 	local pass = Config.GamePasses.VIP
-	local card = smallCard(1)
-	local art = UI.Make("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(29, 22), Size = UDim2.fromOffset(90, 90), ZIndex = 2, Parent = card })
+	local card, hover = smallCard(1, "VIPCard")
+	local art = UI.Make("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(25, 22), Size = UDim2.fromOffset(90, 90), ZIndex = 4, Parent = card })
 	chairIcon(art, Crates.Skins.DiamondVIP)
-	text({ Text = "👑", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -18), Size = UDim2.fromOffset(56, 40), ZIndex = 4, Parent = card }).Rotation = -8
+	text({ Text = "👑", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -18), Size = UDim2.fromOffset(56, 40), ZIndex = 6, Parent = card }).Rotation = -8
 	cardText(card, pass.Name, "Diamond chair, VIP tag and 2x daily gift!")
-	passButton("VIP", priceButton(card, "PassVIP", pass.Robux, { Position = UDim2.new(0, 10, 1, -48), Size = UDim2.new(1, -20, 0, 40) }))
+	local button = priceButton(card, "PassVIP", pass.Robux, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -20, 0, 42) })
+	passButton("VIP", button)
+	linkHover(button, hover)
 end
 local baseRate = Config.CoinPacks[1].Coins / Config.CoinPacks[1].Robux
 for i, pack in Config.CoinPacks do
-	local card = smallCard(i + 1)
+	local card, hover = smallCard(i + 1, "CoinPackCard" .. i)
 	-- a pile of coins that gets bigger with the pack
 	local count = i + 1
 	for c = 1, count do
@@ -586,11 +842,13 @@ for i, pack in Config.CoinPacks do
 	cardText(card, pack.Name, "+" .. Format.Number(pack.Coins) .. " coins", Color3.fromRGB(255, 230, 90))
 	local bonus = math.floor((pack.Coins / pack.Robux / baseRate - 1) * 100 + 0.5)
 	if bonus >= 5 then
-		local badge = text({ Text = "+" .. bonus .. "%!", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 8, 0, -10), Size = UDim2.fromOffset(70, 28), TextColor3 = Color3.fromRGB(255, 240, 80), ZIndex = 4, Parent = card })
+		local badge = text({ Text = "+" .. bonus .. "%!", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 8, 0, -10), Size = UDim2.fromOffset(70, 28), TextColor3 = Color3.fromRGB(255, 240, 80), ZIndex = 6, Parent = card })
 		badge.Rotation = 12
 	end
-	local button = priceButton(card, "CoinPack" .. i, pack.Robux, { Position = UDim2.new(0, 10, 1, -48), Size = UDim2.new(1, -20, 0, 40) })
+	local button = priceButton(card, "CoinPack" .. i, pack.Robux, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -20, 0, 42) })
 	setUp(button, pack.Id, Enum.InfoType.Product)
+	linkHover(button, hover)
+	productNames[pack.Id] = pack
 	button.Activated:Connect(function()
 		if pack.Id == 0 then
 			Notify.Toast("This coin pack isn't for sale yet!", "info")
@@ -599,25 +857,162 @@ for i, pack in Config.CoinPacks do
 		MarketplaceService:PromptProductPurchase(localPlayer, pack.Id)
 	end)
 end
+scroll.CanvasSize = UDim2.fromOffset(0, ROBUX_Y + 66 + 398 + 16)
 
--- ===== Inventory page =====
-local collectedLabel = text({ Text = "", Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -28, 0, 30), TextXAlignment = Enum.TextXAlignment.Left, Parent = pages.Inventory })
+-- the Robux section's movement (only while the shop is open)
+task.spawn(function()
+	while true do
+		if window.Visible then
+			local t = os.clock()
+			for _, f in robuxFx.Floaters do
+				f.Frame.Position = f.Base + UDim2.fromOffset(0, math.sin(t * 1.5 + f.Phase) * 6)
+				f.Frame.Rotation = math.sin(t * 0.8 + f.Phase) * f.Spin
+			end
+			for _, g in robuxFx.Glows do
+				local pulse = (math.sin(t * 2.2 + g.Phase) + 1) / 2
+				if g.Stroke then
+					g.Stroke.Transparency = 0.1 + pulse * 0.4
+				end
+			end
+			for _, s in robuxFx.Sparkles do
+				local k = (t * 0.7 + s.Phase) % 3.2
+				local twinkle = k < 0.7 and math.sin(k / 0.7 * math.pi) or 0
+				s.Label.TextTransparency = 1 - twinkle
+				s.Label.Rotation = k * 50
+				local stroke = s.Label:FindFirstChildOfClass("UIStroke")
+				if stroke then
+					stroke.Transparency = 1 - twinkle * 0.6
+				end
+			end
+			for _, b in robuxFx.Buttons do
+				-- the glow behind each price breathes, and a shine sweeps across every few seconds
+				local pulse = (math.sin(t * 3 + b.Phase) + 1) / 2
+				b.Glow.BackgroundTransparency = 0.45 + pulse * 0.35
+				b.Glow.Size = b.Button.Size + UDim2.fromOffset(6 + pulse * 8, 6 + pulse * 8)
+				b.Glow.Visible = isPrice(b.Button)
+				local k = (t * 0.45 + b.Phase) % 2.5
+				b.Sweep.Position = UDim2.new(-0.3 + math.min(k, 1) * 1.6, 0, -0.5, 0)
+			end
+			-- cards slide/fade in when they scroll into view
+			local okView, viewBottom = pcall(function()
+				return scroll.CanvasPosition.Y + scroll.AbsoluteWindowSize.Y
+			end)
+			for _, r in robuxFx.Reveal do
+				if not r.Shown and okView and type(viewBottom) == "number" and ROBUX_Y + 66 + r.Home.Y.Offset < viewBottom - 30 then
+					r.Shown = true
+					r.Card.Position = r.Home + UDim2.fromOffset(0, 40)
+					r.Card.BackgroundTransparency = 0.6
+					UI.Tween(r.Card, 0.45, { Position = r.Home, BackgroundTransparency = 0 }, Enum.EasingStyle.Back)
+				end
+			end
+		end
+		task.wait(0.03)
+	end
+end)
+
+-- ===== The purchase confirmation: a big green "PURCHASE COMPLETE!" with Robux symbols bursting out =====
+local confirm = UI.Make("Frame", { Name = "PurchaseConfirm", BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 70, Parent = UI.Root })
+local confirmPanel = UI.Make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(460, 250), ZIndex = 72, Parent = confirm })
+UI.Corner(confirmPanel, 24)
+UI.Stroke(confirmPanel, 6, OUTLINE)
+UI.Make("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(110, 240, 120), Color3.fromRGB(30, 150, 60)), Rotation = 90, Parent = confirmPanel })
+local confirmScale = UI.Make("UIScale", { Parent = confirmPanel })
+local confirmRays = UI.Make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(700, 700), ZIndex = 71, Parent = confirm })
+for r = 1, 12 do
+	local bar = UI.Make("Frame", { BackgroundColor3 = Color3.fromRGB(180, 255, 170), BackgroundTransparency = 0.7, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 40, 1, 0), Rotation = r * 15, ZIndex = 71, Parent = confirmRays })
+	UI.Make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.2), NumberSequenceKeypoint.new(1, 1) }), Rotation = 90, Parent = bar })
+end
+robuxIcon(confirmPanel, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 4), Size = UDim2.fromOffset(90, 90), Rotation = -10, ZIndex = 74 })
+local confirmTitle = text({ Text = "PURCHASE COMPLETE!", Position = UDim2.fromOffset(20, 56), Size = UDim2.new(1, -40, 0, 54), ZIndex = 74, Parent = confirmPanel })
+confirmTitle:FindFirstChildOfClass("UIStroke").Thickness = 4
+local confirmWhat = text({ Text = "", Position = UDim2.fromOffset(20, 112), Size = UDim2.new(1, -40, 0, 40), TextColor3 = Color3.fromRGB(255, 240, 120), ZIndex = 74, Parent = confirmPanel })
+local confirmOk = UI.Button({ Name = "ConfirmOk", Text = "AWESOME!", Color = C.Gold, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), Size = UDim2.fromOffset(220, 58), ZIndex = 74, Parent = confirmPanel }, function()
+	confirm.Visible = false
+	if window.Visible then
+		UI.Select(firstPack)
+	end
+end)
+local function confirmPurchase(what)
+	confirmWhat.Text = what
+	confirm.Visible = true
+	confirmScale.Scale = 0.3
+	UI.Tween(confirmScale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+	-- Robux symbols burst out and fall
+	for i = 1, 14 do
+		local a = i / 14 * math.pi * 2
+		local r = robuxIcon(confirm, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(34, 34), ZIndex = 73 })
+		UI.Tween(r, 0.9, { Position = UDim2.new(0.5, math.cos(a) * 300, 0.5, math.sin(a) * 220 + 60), Rotation = 180, ImageTransparency = 1 }, Enum.EasingStyle.Quad)
+		task.delay(1, function()
+			r:Destroy()
+		end)
+	end
+	UI.Select(confirmOk)
+end
+task.spawn(function()
+	while true do
+		if confirm.Visible then
+			confirmRays.Rotation = (os.clock() * 30) % 360
+		end
+		task.wait(0.03)
+	end
+end)
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
+	if player ~= localPlayer or not purchased then
+		return
+	end
+	for _, pass in Config.GamePasses do
+		if pass.Id == passId then
+			confirmPurchase(pass.Name .. " is yours!")
+		end
+	end
+end)
+MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId, productId, purchased)
+	local pack = productNames[productId]
+	if userId == localPlayer.UserId and purchased and pack then
+		confirmPurchase("+" .. Format.Number(pack.Coins) .. " coins!")
+	end
+end)
+
+-- ===== INVENTORY (its own window): only things you own =====
+-- A strip of what you have (coins, chairs collected, daily streak, perks from passes), then your chairs.
+local infoStrip = UI.Make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 46), ZIndex = 2, Parent = inventoryBody })
+UI.Make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder, Parent = infoStrip })
+local function chip(order, color, width)
+	local c = UI.Make("Frame", { BackgroundColor3 = color, LayoutOrder = order, Size = UDim2.fromOffset(width, 42), ZIndex = 3, Parent = infoStrip })
+	UI.Corner(c, 14)
+	UI.Stroke(c, 4, OUTLINE)
+	UI.Make("UIGradient", { Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(180, 180, 180)), Rotation = 90, Parent = c })
+	return text({ Text = "", Position = UDim2.fromOffset(10, 4), Size = UDim2.new(1, -20, 1, -8), ZIndex = 4, Parent = c }), c
+end
+local collectedLabel = chip(1, Color3.fromRGB(150, 90, 240), 230)
+local streakLabel = chip(2, Color3.fromRGB(255, 110, 160), 170)
+local perkLabels = {}
+for order, key in { "DoubleCoins", "VIP" } do
+	local label, frame = chip(2 + order, key == "VIP" and Color3.fromRGB(80, 200, 255) or ROBUX_GREEN, 150)
+	label.Text = key == "VIP" and "👑 VIP" or "2x COINS"
+	perkLabels[key] = frame
+end
 local grid = UI.Make("ScrollingFrame", {
+	Name = "OwnedChairs",
 	BackgroundTransparency = 1,
 	BorderSizePixel = 0,
-	Position = UDim2.fromOffset(10, 44),
-	Size = UDim2.new(1, -20, 1, -54),
+	Position = UDim2.fromOffset(0, 58),
+	Size = UDim2.new(1, 0, 1, -58),
 	CanvasSize = UDim2.new(),
 	AutomaticCanvasSize = Enum.AutomaticSize.Y,
-	ScrollBarThickness = 8,
-	Parent = pages.Inventory,
+	ScrollBarThickness = 10,
+	ScrollBarImageColor3 = Color3.fromRGB(120, 180, 255),
+	ZIndex = 2,
+	Parent = inventoryBody,
 })
-UI.Make("UIGridLayout", { CellSize = UDim2.fromOffset(142, 178), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder, Parent = grid })
-local skinButtons = {} -- [skinId] = { Card, Button, Lock }
+UI.Make("UIGridLayout", { CellSize = UDim2.fromOffset(148, 184), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder, Parent = grid })
+UI.Make("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingLeft = UDim.new(0, 6), Parent = grid })
+local skinButtons = {} -- [skinId] = { Card, Button }
 local firstEquip = nil
 for order, id in Crates.SortedSkinIds() do
-	local card = skinCard(grid, id, UDim2.fromOffset(142, 178))
+	local card = skinCard(grid, id, UDim2.fromOffset(148, 184))
 	card.LayoutOrder = id == Crates.Default and 0 or order
+	card.Visible = false
 	local button = UI.Button({ Name = "Equip", Text = "EQUIP", Color = C.Green, Position = UDim2.new(0, 8, 1, -4), AnchorPoint = Vector2.new(0, 1), Size = UDim2.new(1, -16, 0, 34), ZIndex = 3, Parent = card }, function()
 		local result = Net.Ask("EquipSkin", id)
 		if result.Ok then
@@ -626,19 +1021,7 @@ for order, id in Crates.SortedSkinIds() do
 			Notify.Toast(result.Error or "Couldn't equip.", "error")
 		end
 	end)
-	-- not owned yet: a dark cover with a lock
-	local lock = UI.Make("Frame", { BackgroundColor3 = NAVY_DARK, BackgroundTransparency = 0.25, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = card })
-	UI.Corner(lock, 12)
-	text({ Text = "🔒", Position = UDim2.fromScale(0.3, 0.12), Size = UDim2.fromScale(0.4, 0.3), ZIndex = 5, Parent = lock })
-	local from = "?"
-	for _, crate in Crates.List do
-		if table.find(crate.Skins, id) then
-			from = crate.Name
-		end
-	end
-	local pass = Crates.Skins[id].Pass and Config.GamePasses[Crates.Skins[id].Pass]
-	text({ Text = pass and ("Comes with the\n" .. pass.Name .. " pass 💎") or ("Find it in:\n" .. from), Position = UDim2.fromScale(0.06, 0.5), Size = UDim2.fromScale(0.88, 0.3), TextWrapped = true, ZIndex = 5, Parent = lock })
-	skinButtons[id] = { Card = card, Button = button, Lock = lock }
+	skinButtons[id] = { Card = card, Button = button }
 	if id == Crates.Default then
 		firstEquip = button
 	end
@@ -648,7 +1031,9 @@ local function refresh(p)
 	if not p then
 		return
 	end
-	coinsText.Text = Format.Number(p.Coins)
+	for _, label in coinsTexts do
+		label.Text = Format.Number(p.Coins)
+	end
 	local owned, total = 0, 0
 	for id, entry in skinButtons do
 		local has = id == Crates.Default or (p.Skins and p.Skins[id]) == true
@@ -656,15 +1041,24 @@ local function refresh(p)
 		if has then
 			owned += 1
 		end
-		entry.Lock.Visible = not has
-		entry.Button.Visible = has
+		-- the inventory only shows what you own
+		entry.Card.Visible = has
 		local equipped = p.ChairSkin == id
 		entry.Button.Text = equipped and "EQUIPPED" or "EQUIP"
 		entry.Button.BackgroundColor3 = equipped and C.Grey or C.Green
 	end
-	collectedLabel.Text = "Chair skins collected: " .. owned .. " / " .. total .. "   ·   Sit at a lobby table to show yours off!"
+	collectedLabel.Text = "🪑 Chairs: " .. owned .. " / " .. total
+	streakLabel.Text = "📅 Day " .. (p.LoginDay or 1) .. " streak"
+	for key, frame in perkLabels do
+		frame.Visible = localPlayer:GetAttribute(key) == true
+	end
 end
 Net.ProfileChanged.Event:Connect(refresh)
+for key in perkLabels do
+	localPlayer:GetAttributeChangedSignal(key):Connect(function()
+		refresh(Net.Data)
+	end)
+end
 refresh(Net.Data)
 
 -- ===== Opening a crate =====
@@ -968,16 +1362,43 @@ task.spawn(function()
 end)
 
 -- ===== Open / close =====
+-- The Shop and the Inventory are separate windows: opening one closes the other.
 function Shop.Open(tab)
-	showTab(tab or "Crates")
+	if tab == "Inventory" then
+		Shop.OpenInventory()
+		return
+	end
+	inventoryWindow.Visible = false
+	details.Visible = false
 	if not window.Visible then
+		scroll.CanvasPosition = Vector2.new(0, 0)
 		UI.PopIn(window)
 	end
-	UI.Select(tab == "Inventory" and firstEquip or tab == "Robux" and firstPack or firstPurchase)
+	if tab == "Robux" then
+		-- glide down to the Robux section
+		task.delay(0.2, function()
+			UI.Tween(scroll, 0.7, { CanvasPosition = Vector2.new(0, ROBUX_Y - 6) }, Enum.EasingStyle.Quint)
+		end)
+		UI.Select(firstPack)
+	else
+		UI.Select(firstPurchase)
+	end
+end
+
+function Shop.OpenInventory()
+	window.Visible = false
+	details.Visible = false
+	refresh(Net.Data)
+	if not inventoryWindow.Visible then
+		UI.PopIn(inventoryWindow)
+	end
+	UI.Select(firstEquip)
 end
 
 function Shop.Close()
 	window.Visible = false
+	inventoryWindow.Visible = false
+	details.Visible = false
 	if not opening then
 		overlay.Visible = false
 	end
@@ -985,12 +1406,16 @@ function Shop.Close()
 end
 
 function Shop.IsOpen()
-	return window.Visible or overlay.Visible
+	return window.Visible or inventoryWindow.Visible or overlay.Visible or confirm.Visible
 end
 
 ContextActionService:BindAction("MW_CloseStore", function(_, state)
 	if state == Enum.UserInputState.Begin and Shop.IsOpen() and not opening then
-		if overlay.Visible then
+		if confirm.Visible then
+			confirm.Visible = false
+		elseif details.Visible then
+			closeDetails()
+		elseif overlay.Visible then
 			overlay.Visible = false
 			UI.Select(firstPurchase)
 		else
@@ -1001,5 +1426,5 @@ ContextActionService:BindAction("MW_CloseStore", function(_, state)
 	return Enum.ContextActionResult.Pass
 end, false, Enum.KeyCode.ButtonB)
 
-Shop.Window, Shop.CloseButton, Shop.PassButtons = window, closeButton, passButtons
+Shop.Window, Shop.InventoryWindow, Shop.CloseButton, Shop.PassButtons = window, inventoryWindow, closeButton, passButtons
 return Shop

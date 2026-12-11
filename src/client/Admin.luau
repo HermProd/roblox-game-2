@@ -162,7 +162,7 @@ end
 -- ===== the HUD button =====
 local adminButton = nil
 function Admin.Init(hud, closeOthers)
-	adminButton = UI.Button({ Name = "AdminButton", Text = "ADMIN", Color = C.Red, Position = UDim2.fromOffset(16, 412), Size = UDim2.fromOffset(178, 44), Visible = player:GetAttribute("IsAdmin") == true, Parent = hud }, function()
+	adminButton = UI.Button({ Name = "AdminButton", Text = "ADMIN", Color = C.Red, Position = UDim2.fromOffset(112, 196), Size = UDim2.fromOffset(150, 44), Visible = player:GetAttribute("IsAdmin") == true, Parent = hud }, function()
 		if panel.Visible then
 			Admin.Close()
 		else

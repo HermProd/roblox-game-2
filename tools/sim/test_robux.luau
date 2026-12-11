@@ -1,4 +1,4 @@
--- Robux shop: coin packs (receipts pay once), 2x Coins and VIP passes, the ROBUX tab.
+-- Robux shop: coin packs (receipts pay once), 2x Coins and VIP passes, the ROBUX ITEMS section.
 CLIENT_EVENTS = setmetatable({}, { __index = function() return function() end end })
 SIDE = "server"
 local Shared = game:GetService("ReplicatedStorage").Shared
@@ -41,10 +41,8 @@ print("p2 VIP on join:", p2:GetAttribute("VIP"), "diamond chair:", PlayerData.Ge
 -- the ROBUX tab
 named("StoreIcon").Activated:Fire()
 SIM.advance(0.5)
-named("RobuxTab").Activated:Fire()
-SIM.advance(0.5)
-local title = find("TextLabel", function(l) return l.Text == "ROBUX SHOP" end)
-print("robux tab open:", title ~= nil, "page shown:", find("Frame", function(f) return f.Name == "RobuxPage" end).Visible)
+local title = find("TextLabel", function(l) return l.Text == "ROBUX ITEMS" end)
+print("robux section in the shop:", title ~= nil, "panel:", find("Frame", function(f) return f.Name == "RobuxPanel" end) ~= nil)
 print("pack 1 (no id):", named("CoinPack1").Text, " pack 2:", named("CoinPack2").Text, " 2x:", named("PassDoubleCoins").Text)
 named("CoinPack1").Activated:Fire()
 named("CoinPack2").Activated:Fire()

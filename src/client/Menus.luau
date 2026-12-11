@@ -69,21 +69,22 @@ UI.Button({
 }, function()
 	toggle(playMenu)
 end)
--- Shop, Items, Stats and Daily: a row of four glossy 3D cartoon objects (rendered in Blender, see
+-- Shop, Items, Stats and Daily: a column of four glossy 3D cartoon objects down the left side (rendered in Blender, see
 -- tools/blender/render_icons.py), each floating over a soft shadow with its name on a dark navy nameplate.
 -- They feel alive: each one gently sways and bobs (out of step with the others), hops now and then, and
--- has a couple of small twinkling sparkles. The Daily one wiggles while a reward is waiting.
+-- has a couple of small twinkling sparkles. Pointing at one smoothly grows it, tilts it and lights up a
+-- glow behind it; clicking makes it bounce. The Daily one wiggles while a reward is waiting.
 local NAVY_EDGE = Color3.fromRGB(10, 8, 26)
-local BUTTON_W, BUTTON_H, GAP = 86, 108, 8
-local ROW_X, ROW_Y = 16, 200
+local BUTTON_W, BUTTON_H, GAP = 86, 104, 4
+local COLUMN_X, COLUMN_Y = 16, 196
 local iconCount = 0
-local tiles = {} -- { Icon, Home, Shadow, Sparkles, Phase, Wiggle, Hover }
+local tiles = {} -- { Icon, Home, Shadow, Glow, Sparkles, Phase, Wiggle, Hover, Lit }
 local function iconButton(name, emoji, caption, onClick, imageKey)
 	iconCount += 1
 	local button = UI.Button({
 		Name = name,
 		Text = "",
-		Position = UDim2.fromOffset(ROW_X + (iconCount - 1) * (BUTTON_W + GAP), ROW_Y),
+		Position = UDim2.fromOffset(COLUMN_X, COLUMN_Y + (iconCount - 1) * (BUTTON_H + GAP)),
 		Size = UDim2.fromOffset(BUTTON_W, BUTTON_H),
 		Parent = hud,
 	}, onClick)
@@ -99,6 +100,10 @@ local function iconButton(name, emoji, caption, onClick, imageKey)
 	UI.Corner(shadow, 8)
 	local shadowCore = UI.Make("Frame", { BackgroundColor3 = NAVY_EDGE, BackgroundTransparency = 0.55, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -18, 1, -6), Parent = shadow })
 	UI.Corner(shadowCore, 6)
+	-- a soft round glow behind the object (shows when you point at it)
+	local glow = UI.Make("Frame", { BackgroundColor3 = Color3.fromRGB(255, 240, 170), BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 40), Size = UDim2.fromOffset(84, 84), ZIndex = 1, Parent = button })
+	UI.Corner(glow, 42)
+	UI.Make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.6, 0.5), NumberSequenceKeypoint.new(1, 1) }), Rotation = 90, Parent = glow })
 	-- the object: the Blender picture if it's been uploaded, else an emoji stand-in
 	local image = Config.IconImages and Config.IconImages[imageKey]
 	local icon
@@ -121,7 +126,7 @@ local function iconButton(name, emoji, caption, onClick, imageKey)
 		local sparkle = UI.Label({ Text = "✦", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(spot.X, spot.Y), Size = UDim2.fromOffset(14, 14), TextColor3 = Color3.fromRGB(255, 248, 200), ZIndex = 5, Parent = button })
 		table.insert(sparkles, { Label = sparkle, Phase = i * 1.3 + iconCount * 0.9 })
 	end
-	local entry = { Icon = icon, Home = icon.Position, Shadow = shadow, Sparkles = sparkles, Phase = iconCount * 1.7, Wiggle = false, Hover = false }
+	local entry = { Icon = icon, Home = icon.Position, Shadow = shadow, Glow = glow, Sparkles = sparkles, Phase = iconCount * 1.7, Wiggle = false, Hover = false, Lit = 0 }
 	button.MouseEnter:Connect(function()
 		entry.Hover = true
 	end)
@@ -142,13 +147,16 @@ task.spawn(function()
 		if hud.Visible then
 			local t = os.clock()
 			for _, e in tiles do
-				local sway = math.sin(t * 1.6 + e.Phase) * 4
-				local bob = math.sin(t * 2.1 + e.Phase) * 2
-				local grow = 1
-				if e.Hover then
-					sway, bob, grow = 0, -4, 1.1 -- straightens up, lifts and grows when you point at it
-				end
-				local rotation = -6 + sway
+				-- Lit eases toward 1 while you point at it (smooth, never a jump)
+				e.Lit += ((e.Hover and 1 or 0) - e.Lit) * 0.25
+				local lit = e.Lit
+				local sway = math.sin(t * 1.6 + e.Phase) * 4 * (1 - lit)
+				local bob = math.sin(t * 2.1 + e.Phase) * 2 * (1 - lit) - 4 * lit
+				local grow = 1 + 0.12 * lit
+				-- pointing at it: grows, lifts, tilts the other way with a little wobble, and its glow lights up
+				local rotation = -6 + sway + lit * (12 + math.sin(t * 6) * 2)
+				e.Glow.BackgroundTransparency = 1 - lit * 0.55
+				e.Glow.Size = UDim2.fromOffset(70 + lit * 26, 70 + lit * 26)
 				if e.Wiggle then
 					-- a reward is waiting: a quick wiggle every couple of seconds
 					local k = (t + e.Phase) % 2.2

@@ -106,7 +106,7 @@ local function Signal()
 end
 
 -- ===== Instances =====
-local EVENTS = { PromptGamePassPurchaseFinished = true, PlayerAdded = true, PlayerRemoving = true, CharacterAdded = true, OnClientEvent = true, OnServerEvent = true, Triggered = true, Heartbeat = true, RenderStepped = true, Stepped = true, Activated = true, MouseButton1Click = true, MouseEnter = true, MouseLeave = true, SelectionGained = true, SelectionLost = true, FocusLost = true, Focused = true, Changed = true, Completed = true, Ended = true, InputBegan = true, InputEnded = true, Event = true, Touched = true, ChildAdded = true, Died = true, LastInputTypeChanged = true, PromptTriggered = true, AncestryChanged = true, DescendantAdded = true }
+local EVENTS = { PromptGamePassPurchaseFinished = true, PromptProductPurchaseFinished = true, PlayerAdded = true, PlayerRemoving = true, CharacterAdded = true, OnClientEvent = true, OnServerEvent = true, Triggered = true, Heartbeat = true, RenderStepped = true, Stepped = true, Activated = true, MouseButton1Click = true, MouseEnter = true, MouseLeave = true, SelectionGained = true, SelectionLost = true, FocusLost = true, Focused = true, Changed = true, Completed = true, Ended = true, InputBegan = true, InputEnded = true, Event = true, Touched = true, ChildAdded = true, Died = true, LastInputTypeChanged = true, PromptTriggered = true, AncestryChanged = true, DescendantAdded = true }
 local DEFAULTS = { WalkSpeed = 16, JumpPower = 50, JumpHeight = 7.2, Text = "", Visible = true, Transparency = 0, TextTransparency = 0, BackgroundTransparency = 0, Value = 0, Enabled = true, Health = 100, MaxHealth = 100, DisplayDistanceType = 0, Sit = false, Scale = 1, Rotation = 0, UserId = 0, TextEditable = true }
 local InstMT = {}
 local methods = {}
