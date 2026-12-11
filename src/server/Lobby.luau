@@ -7,9 +7,9 @@
 --   North:  the MATCH GROVE: picnic tables where you queue for 1v1, 2v2 and Free For All (an Easy and a
 --           Hard table for each), with lanterns that show each queue's status.
 --   West:   the campsite (tent, campfire), the second bridge, a round hut and the waterfall.
---   East:   the dock and a lookout on a hill.
+--   East:   the dock and a lookout tower.
 --
--- The ground, mountains, river and dirt paths are Roblox terrain; everything built is anchored parts.
+-- Everything is smooth anchored parts (no terrain): flat grass, a part-built river, low-poly mountains.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Lighting = game:GetService("Lighting")
@@ -244,14 +244,27 @@ local function fence(points)
 	end
 end
 
--- ===== Terrain =====
-local terrain = workspace.Terrain
+-- ===== The ground =====
+-- Everything is smooth parts (no terrain): flat bright grass, a clear blue river with rocky banks,
+-- dirt paths and low-poly mountains, like a cartoon park.
+local GRASS = Color3.fromRGB(110, 205, 65)
+local GRASS_DARK = Color3.fromRGB(85, 175, 60)
+local DIRT = Color3.fromRGB(190, 135, 85)
+local WATER = Color3.fromRGB(70, 175, 255)
+local WATER_TOP = -1 -- the water surface (the grass is at y = 0, the river bed at y = -4)
+local RIVER_START, RIVER_END = -170, 200
 local pathSegments = {} -- { a, b, width } (trees stay off them)
 
 local function dirt(a, b, width)
-	local length = (b - a).Magnitude
-	local mid = (a + b) / 2
-	terrain:FillBlock(CFrame.lookAt(Vector3.new(mid.X, -1, mid.Z), Vector3.new(b.X, -1, b.Z)), Vector3.new(width, 2, length + width * 0.6), Enum.Material.Ground)
+	local flatA, flatB = Vector3.new(a.X, 0.1, a.Z), Vector3.new(b.X, 0.1, b.Z)
+	local length = (flatB - flatA).Magnitude
+	if length > 0.1 then
+		part({ Name = "Path", Size = Vector3.new(width, 0.2, length), CFrame = CFrame.lookAt((flatA + flatB) / 2, flatB), Color = DIRT, CanCollide = false })
+	end
+	-- round the corners
+	for _, point in { flatA, flatB } do
+		part({ Name = "PathCorner", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, width, width), CFrame = CFrame.new(point) * CFrame.Angles(0, 0, math.pi / 2), Color = DIRT, CanCollide = false })
+	end
 	table.insert(pathSegments, { a, b, width })
 end
 local function path(points, width)
@@ -269,30 +282,64 @@ local function distanceToSegment(p, a, b)
 	return math.sqrt(dx * dx + dz * dz)
 end
 
-local function buildTerrain()
-	terrain:Clear()
-	pcall(function()
-		terrain.Decoration = false -- (no grass blades: clean, bright low-poly look)
-	end)
-	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(105, 200, 70))
-	terrain:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(170, 120, 75))
-	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromRGB(135, 138, 150))
-	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromRGB(225, 205, 150))
-	terrain.WaterColor = Color3.fromRGB(55, 165, 255)
-	terrain.WaterTransparency = 0.35
-	terrain.WaterReflectance = 0.1
-	terrain.WaterWaveSize = 0.12
-	terrain.WaterWaveSpeed = 8
+-- a chunky low-poly mountain: a grassy base, a big grey rock standing on its corner, and a snowy tip
+local function mountain(position, size)
+	local yaw = rng:NextNumber(0, math.pi * 2)
+	part({ Name = "MountainBase", Size = Vector3.new(size * 1.1, size * 0.3, size * 1.1), CFrame = CFrame.new(position + Vector3.new(0, size * 0.05, 0)) * CFrame.Angles(0, yaw, 0), Color = GRASS_DARK })
+	local rock = size * 0.7
+	local tilt = CFrame.Angles(0, yaw, 0) * CFrame.Angles(math.rad(35.26), 0, math.rad(45))
+	local center = position + Vector3.new(0, size * 0.3, 0)
+	part({ Name = "MountainRock", Size = Vector3.one * rock, CFrame = CFrame.new(center) * tilt, Color = ROCK[rng:NextInteger(1, #ROCK)] })
+	local peak = center.Y + rock * 0.866
+	local snow = rock * 0.3
+	part({ Name = "MountainSnow", Size = Vector3.one * snow, CFrame = CFrame.new(Vector3.new(center.X, peak - snow * 0.866 + 0.6, center.Z)) * tilt, Color = WHITE })
+end
 
-	-- the valley floor (top at y = 0)
-	terrain:FillBlock(CFrame.new(0, -10, 0), Vector3.new(560, 20, 560), Enum.Material.Grass)
+local function buildGround()
+	workspace.Terrain:Clear() -- (no terrain at all; the old terrain lobby is wiped if the place still has it)
 
-	-- green mountains all the way around, with rocky patches
+	-- the river bed under everything (only seen through the water)
+	part({ Name = "RiverBed", Size = Vector3.new(560, 2, 560), Position = Vector3.new(0, -5, 0), Color = Color3.fromRGB(45, 120, 190) })
+	-- flat grass: one big piece at each end, and strips along the river with a gap for the water
+	local west = RIVER_START - (-280)
+	part({ Name = "Grass", Size = Vector3.new(west, 4, 560), Position = Vector3.new(-280 + west / 2, -2, 0), Color = GRASS })
+	local east = 280 - RIVER_END
+	part({ Name = "Grass", Size = Vector3.new(east, 4, 560), Position = Vector3.new(RIVER_END + east / 2, -2, 0), Color = GRASS })
+	local STRIP = 4
+	for x0 = RIVER_START, RIVER_END - STRIP, STRIP do
+		local x = x0 + STRIP / 2
+		local z, half = riverZ(x), riverWidth(x) / 2
+		local northEdge, southEdge = z - half - 1, z + half + 1
+		part({ Name = "Grass", Size = Vector3.new(STRIP, 4, northEdge + 280), Position = Vector3.new(x, -2, (northEdge - 280) / 2), Color = GRASS })
+		part({ Name = "Grass", Size = Vector3.new(STRIP, 4, 280 - southEdge), Position = Vector3.new(x, -2, (southEdge + 280) / 2), Color = GRASS })
+		part({ Name = "Water", Size = Vector3.new(STRIP, 0.6, southEdge - northEdge + 3), Position = Vector3.new(x, WATER_TOP - 0.3, z), Color = WATER, Transparency = 0.15, Reflectance = 0.05, CanCollide = false })
+	end
+	-- grey rocky banks along both sides (they also hide the steps between the grass strips)
+	for x0 = RIVER_START, RIVER_END - STRIP, STRIP do
+		local x1 = x0 + STRIP
+		local nearBridge = math.abs(x0 + 2) < 9 or math.abs(x0 + 2 + 100) < 8 or math.abs(x0 + 2 - 85) < 7
+		if not nearBridge then
+			for _, side in { -1, 1 } do
+				local a = Vector3.new(x0, 0, riverZ(x0) + side * (riverWidth(x0) / 2 + 1))
+				local b = Vector3.new(x1, 0, riverZ(x1) + side * (riverWidth(x1) / 2 + 1))
+				local top = rng:NextNumber(0.2, 0.9)
+				local mid = (a + b) / 2 + Vector3.new(0, top - 1.25, 0)
+				part({ Name = "Bank", Size = Vector3.new(4, 2.5, (b - a).Magnitude + 1.2), CFrame = CFrame.lookAt(mid, mid + (b - a)), Color = ROCK[rng:NextInteger(1, #ROCK)] })
+			end
+		end
+	end
+	-- lily pads
+	for _, x in { -140, -118, -62, -40, 28, 52, 118, 140 } do
+		local z = riverZ(x) + rng:NextNumber(-3, 3)
+		part({ Name = "LilyPad", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.2, 3, 3), CFrame = CFrame.new(x, WATER_TOP + 0.1, z) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(80, 185, 70), CanCollide = false })
+	end
+
+	-- low-poly mountains all the way around
 	for side = 1, 4 do
-		local along = -240
-		while along <= 240 do
-			local radius = rng:NextNumber(62, 84)
-			local out = 200 + rng:NextNumber(0, 18)
+		local along = -230
+		while along <= 230 do
+			local size = rng:NextNumber(55, 85)
+			local out = 205 + rng:NextNumber(0, 25)
 			local x, z
 			if side == 1 then
 				x, z = along, -out
@@ -303,35 +350,10 @@ local function buildTerrain()
 			else
 				x, z = out, along
 			end
-			local center = Vector3.new(x, -32, z)
-			terrain:FillBall(center, radius, Enum.Material.Grass)
-			local toCenter = Vector3.new(-x, 0, -z).Unit
-			terrain:FillBall(center + toCenter * radius * 0.35 + Vector3.new(0, radius * 0.55, 0), radius * 0.38, Enum.Material.Rock)
-			along += rng:NextNumber(38, 52)
+			mountain(Vector3.new(x, 0, z), size)
+			along += rng:NextNumber(40, 55)
 		end
 	end
-	-- a few gentle hills inside, and the lookout hill in the east
-	terrain:FillBall(Vector3.new(112, -25, -95), 40, Enum.Material.Grass)
-	terrain:FillBall(Vector3.new(-80, -20, -130), 26, Enum.Material.Grass)
-	terrain:FillBall(Vector3.new(95, -20, 110), 26, Enum.Material.Grass)
-	terrain:FillBall(Vector3.new(-120, -20, 110), 24, Enum.Material.Grass)
-
-	-- the river: a rocky bed, water, then clear the air above the water line
-	local steps = {}
-	for x = -170, 215, 3 do
-		table.insert(steps, { x = x, z = riverZ(x), r = riverWidth(x) / 2 })
-	end
-	for _, s in steps do
-		terrain:FillCylinder(CFrame.new(s.x, -3.75, s.z), 8.5, s.r + 3, Enum.Material.Rock)
-	end
-	for _, s in steps do
-		terrain:FillCylinder(CFrame.new(s.x, -4.25, s.z), 5.5, s.r, Enum.Material.Water)
-	end
-	for _, s in steps do
-		terrain:FillCylinder(CFrame.new(s.x, 12, s.z), 27, s.r + 1.5, Enum.Material.Air)
-	end
-	-- sandy shallows by the dock
-	terrain:FillBlock(CFrame.new(85, -1.6, 20), Vector3.new(16, 2, 6), Enum.Material.Sand)
 end
 
 -- ===== Bridges =====
@@ -547,7 +569,9 @@ end
 
 local function waterfall(position)
 	-- a stack of big grey rocks with water pouring down its face into the river
-	terrain:FillBlock(CFrame.new(position + Vector3.new(-12, 14, 0)), Vector3.new(20, 36, 44), Enum.Material.Rock)
+	part({ Name = "Cliff", Size = Vector3.new(22, 34, 46), Position = position + Vector3.new(-12, 15, 0), Color = ROCK[1] })
+	part({ Name = "Cliff", Size = Vector3.new(18, 18, 18), CFrame = CFrame.new(position + Vector3.new(-14, 33, 12)) * CFrame.Angles(0.3, 0.6, 0.2), Color = ROCK[3] })
+	part({ Name = "Cliff", Size = Vector3.new(16, 16, 16), CFrame = CFrame.new(position + Vector3.new(-14, 32, -13)) * CFrame.Angles(-0.2, 0.9, 0.3), Color = ROCK[2] })
 	for i = 1, 14 do
 		local y = rng:NextNumber(0, 28)
 		local z = rng:NextNumber(-18, 18)
@@ -661,7 +685,7 @@ function Lobby.Build(hooks)
 		end
 	end
 	lighting()
-	buildTerrain()
+	buildGround()
 
 	-- ===== Bridges and paths =====
 	local mainSouth, mainNorth = bridge(0, 10, 3.5)
@@ -674,7 +698,7 @@ function Lobby.Build(hooks)
 	path({ westNorth, Vector3.new(westNorth.X - 6, 0, westNorth.Z - 20), Vector3.new(-118, 0, -76) }, 6) -- to the hut
 	path({ Vector3.new(-95, 0, 40), Vector3.new(-130, 0, 8) }, 6) -- to the waterfall view
 	path({ Vector3.new(24, 0, 62), Vector3.new(60, 0, 48), Vector3.new(85, 0, 30) }, 7) -- east: plaza to the dock
-	path({ Vector3.new(40, 0, -72), Vector3.new(80, 0, -88) }, 7) -- grove to the lookout hill
+	path({ Vector3.new(40, 0, -72), Vector3.new(72, 0, -95) }, 7) -- grove to the lookout tower
 
 	-- ===== Spawn and central plaza =====
 	local spawn = Instance.new("SpawnLocation")
@@ -877,16 +901,20 @@ function Lobby.Build(hooks)
 		part({ Name = "BoatSide", Size = Vector3.new(0.4, 1.4, 8), CFrame = boat * CFrame.new(sx, 0.7, 0), Color = WHITE })
 	end
 	part({ Name = "BoatSeat", Size = Vector3.new(3.4, 0.4, 1.2), CFrame = boat * CFrame.new(0, 0.9, 0), Color = WOOD, Material = Enum.Material.Wood })
-	-- lookout deck on the hill
-	local deck = Vector3.new(112, 15.6, -95)
+	-- lookout tower: a raised deck with stairs up the west side
+	local deck = Vector3.new(112, 11.6, -95)
 	part({ Name = "LookoutDeck", Size = Vector3.new(16, 0.8, 16), Position = deck, Color = WOOD, Material = Enum.Material.Wood })
 	local deckCorners = { Vector3.new(-7.6, 0, -7.6), Vector3.new(7.6, 0, -7.6), Vector3.new(7.6, 0, 7.6), Vector3.new(-7.6, 0, 7.6) }
 	for i, c in deckCorners do
-		part({ Name = "DeckPost", Size = Vector3.new(1, 19, 1), Position = Vector3.new(deck.X + c.X, 9.6, deck.Z + c.Z), Color = WOOD_DARK, Material = Enum.Material.Wood })
-		if i ~= 4 then -- (the open side is where you walk up)
+		part({ Name = "DeckPost", Size = Vector3.new(1, 15, 1), Position = Vector3.new(deck.X + c.X, 7.5, deck.Z + c.Z), Color = WOOD_DARK, Material = Enum.Material.Wood })
+		if i ~= 4 then -- (the open side is where the stairs come up)
 			local n = deckCorners[i % 4 + 1]
 			beam(deck + c + Vector3.new(0, 3, 0), deck + n + Vector3.new(0, 3, 0), 0.5, WOOD)
 		end
+	end
+	for k = 1, 15 do
+		local top = k * 0.8
+		part({ Name = "Stair", Size = Vector3.new(2, top, 6), Position = Vector3.new(deck.X - 8 - (15 - k) * 2 - 1, top / 2, deck.Z), Color = k % 2 == 0 and WOOD or WOOD_LIGHT, Material = Enum.Material.Wood })
 	end
 	local scope = part({ Name = "Telescope", Shape = Enum.PartType.Cylinder, Size = Vector3.new(3, 0.8, 0.8), CFrame = CFrame.new(deck + Vector3.new(0, 4, -4)) * CFrame.Angles(0, math.rad(60), math.rad(20)), Color = DARK, Material = Enum.Material.Metal })
 	part({ Name = "TelescopeStand", Size = Vector3.new(0.5, 3.2, 0.5), Position = deck + Vector3.new(0, 2, -4), Color = DARK, Material = Enum.Material.Metal })
@@ -911,7 +939,7 @@ function Lobby.Build(hooks)
 	local keepClear = {
 		{ PLAZA.X, PLAZA.Z, 52 }, { 0, 112, 14 }, { -20, 94, 9 }, { 20, 94, 9 },
 		{ GROVE.X, GROVE.Z, 60 }, { 0, -128, 26 }, { -104, 58, 22 }, { -72, 78, 10 },
-		{ -124, -86, 16 }, { -166, riverZ(-166), 24 }, { -134, 4, 10 }, { 85, 18, 14 }, { 112, -95, 34 },
+		{ -124, -86, 16 }, { -166, riverZ(-166), 24 }, { -134, 4, 10 }, { 85, 18, 14 }, { 98, -95, 24 },
 	}
 	local placed = {}
 	local function clear(x, z, radius)
