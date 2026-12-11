@@ -265,13 +265,19 @@ closeButton:FindFirstChildOfClass("UIStroke").Thickness = 4
 
 local pages = {}
 local tabs = {}
-local TAB_TITLES = { Crates = { "🛒", "SHOP" }, Inventory = { "🎒", "INVENTORY" }, Robux = { "💎", "ROBUX SHOP" } }
+local TAB_TITLES = { Crates = { "🛒", "SHOP", "Shop" }, Inventory = { "🎒", "INVENTORY", "Items" }, Robux = { "💎", "ROBUX SHOP" } }
+-- the title badge uses the uploaded icon picture when there is one (else the emoji)
+local titleImage = UI.Make("ImageLabel", { BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit, Position = UDim2.fromOffset(-30, -44), Size = UDim2.fromOffset(86, 86), Rotation = -12, Visible = false, ZIndex = 3, Parent = window })
 local function showTab(name)
 	for tabName, page in pages do
 		page.Visible = tabName == name
 		tabs[tabName].BackgroundTransparency = tabName == name and 0 or 0.5
 	end
 	titleIcon.Text, titleLabel.Text = TAB_TITLES[name][1], TAB_TITLES[name][2]
+	local image = TAB_TITLES[name][3] and Config.IconImages and Config.IconImages[TAB_TITLES[name][3]]
+	titleImage.Visible = image ~= nil and image ~= ""
+	titleImage.Image = image or ""
+	titleIcon.Visible = not titleImage.Visible
 end
 tabs.Crates = UI.Button({ Name = "CratesTab", Text = "📦 CRATES", Color = C.Orange, Position = UDim2.fromOffset(22, 68), Size = UDim2.fromOffset(200, 46), Parent = window }, function()
 	showTab("Crates")

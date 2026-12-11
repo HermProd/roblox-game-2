@@ -11,6 +11,7 @@ local Tutorial = require(script.Parent.Tutorial)
 local Music = require(script.Parent.Music)
 local Admin = require(script.Parent.Admin)
 local Format = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Format"))
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
 local C = UI.Colors
 
 local Menus = {}
@@ -74,7 +75,7 @@ end)
 local OUTLINE = Color3.fromRGB(20, 14, 35)
 local iconCount = 0
 local tiles = {} -- { Tile, Shadow, Icon, Phase, Wiggle }
-local function iconButton(name, emoji, caption, color, onClick)
+local function iconButton(name, emoji, caption, color, onClick, imageKey)
 	iconCount += 1
 	local column, row = (iconCount - 1) % 2, (iconCount - 1) // 2
 	local button = UI.Button({ Name = name, Text = "", Color = color, Position = UDim2.fromOffset(16 + column * 94, 202 + row * 100), Size = UDim2.fromOffset(78, 78), Parent = hud }, onClick)
@@ -90,10 +91,18 @@ local function iconButton(name, emoji, caption, color, onClick)
 	local shine = UI.Make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.55, BorderSizePixel = 0, Position = UDim2.fromOffset(5, 4), Size = UDim2.new(1, -10, 0.42, 0), Parent = tile })
 	UI.Corner(shine, 10)
 	UI.Make("UIGradient", { Transparency = NumberSequence.new(0.1, 1), Rotation = 90, Parent = shine })
-	local icon = UI.Label({ Text = emoji, Position = UDim2.fromScale(0.12, 0.1), Size = UDim2.fromScale(0.76, 0.76), ZIndex = 2, Parent = tile })
+	-- the Blender picture if it's been uploaded (a bit bigger than the tile, so it pops out), else the emoji
+	local image = Config.IconImages and Config.IconImages[imageKey]
+	local icon
+	if image and image ~= "" then
+		icon = UI.Make("ImageLabel", { Image = image, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit, Position = UDim2.fromScale(-0.12, -0.16), Size = UDim2.fromScale(1.24, 1.24), ZIndex = 2, Parent = tile })
+	else
+		icon = UI.Label({ Text = emoji, Position = UDim2.fromScale(0.12, 0.1), Size = UDim2.fromScale(0.76, 0.76), ZIndex = 2, Parent = tile })
+	end
+	local iconHome = icon.Position
 	local label = UI.Label({ Text = caption, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, -18), Size = UDim2.fromOffset(100, 26), TextColor3 = C.White, Parent = button })
 	UI.TextStroke(label, 3)
-	local entry = { Tile = tile, Shadow = shadow, Icon = icon, Phase = iconCount * 1.7, Wiggle = false, Hover = false }
+	local entry = { Tile = tile, Shadow = shadow, Icon = icon, Home = iconHome, Phase = iconCount * 1.7, Wiggle = false, Hover = false }
 	button.MouseEnter:Connect(function()
 		entry.Hover = true
 	end)
@@ -133,7 +142,7 @@ task.spawn(function()
 				-- the icon hops now and then
 				local hop = (t * 0.5 + e.Phase * 0.37) % 4
 				local lift = hop < 0.35 and math.sin(hop / 0.35 * math.pi) * 6 or 0
-				e.Icon.Position = UDim2.new(0.12, 0, 0.1, -lift)
+				e.Icon.Position = e.Home + UDim2.fromOffset(0, -lift)
 			end
 		end
 		task.wait(0.03)
@@ -152,20 +161,20 @@ Admin.Init(hud, function()
 end)
 iconButton("StoreIcon", "🛒", "Shop", C.Red, function()
 	openShop("Crates")
-end)
+end, "Shop")
 iconButton("InventoryIcon", "🎒", "Items", C.Blue, function()
 	openShop("Inventory")
-end)
+end, "Items")
 iconButton("StatsIcon", "📊", "Stats", C.Purple, function()
 	Rewards.Close()
 	toggle(statsPanel)
-end)
+end, "Stats")
 local giftButton, giftTile = iconButton("GiftIcon", "🎁", "Daily", C.Orange, function()
 	playMenu.Visible, statsPanel.Visible = false, false
 	Shop.Close()
 	Admin.Close()
 	Rewards.Open()
-end)
+end, "Daily")
 -- a red "!" on the gift while today's reward is waiting
 local giftBadge = UI.Make("Frame", { BackgroundColor3 = C.Red, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(66, 0), Size = UDim2.fromOffset(28, 28), Visible = false, ZIndex = 3, Parent = giftButton })
 UI.Corner(giftBadge, 14)

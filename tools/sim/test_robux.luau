@@ -6,6 +6,8 @@ local Config = SIM.req(Shared.Config)
 Config.CoinPacks[2].Id = 222
 Config.GamePasses.DoubleCoins.Id = 333
 Config.GamePasses.VIP.Id = 444
+Config.IconImages.Shop = "rbxassetid://111"
+Config.CrateImages.Tier3 = "rbxassetid://333"
 local MPS = game:GetService("MarketplaceService")
 local prompts = {}
 MPS.UserOwnsGamePassAsync = function(_, userId, passId) return userId == 102 and passId == 444 end
@@ -117,4 +119,9 @@ print("nebula with meshes:", meshNames(model), "seat hidden:", seat.Transparency
 SIM.sit(p1, nil)
 SIM.advance(0.5)
 print("stood up: seat back:", seat.Transparency, "model gone:", seat:FindFirstChild("SkinEffect") == nil)
+local storeIcon = named("StoreIcon")
+local img = nil
+for _, d in storeIcon:GetDescendants() do if d.ClassName == "ImageLabel" then img = d.Image end end
+local crateImg = find("ImageLabel", function(l) return l.Image == "rbxassetid://333" end)
+print("uploaded pictures used: shop icon", img, "galaxy crate", crateImg ~= nil)
 print("errors:", ERRORS or 0)

@@ -99,6 +99,14 @@ local Config = {
 	-- Store crate pictures (rendered in Blender: assets/crate-tier1/2/3.png). Upload each in Studio
 	-- (View > Asset Manager > Images > Bulk Import, then right-click > Copy ID) and paste it here like
 	-- "rbxassetid://123456". Empty = the drawn crates are used instead.
+	-- The Shop/Items/Stats/Daily button pictures (assets/icon-shop/items/stats/daily.png), uploaded the same way.
+	-- Empty = the emoji is used instead.
+	IconImages = {
+		Shop = "",
+		Items = "",
+		Stats = "",
+		Daily = "",
+	},
 	CrateImages = {
 		Tier1 = "",
 		Tier2 = "",

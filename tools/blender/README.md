@@ -34,3 +34,7 @@ If a mesh changes size, copy the new numbers from `out/meshes.json` into `MESHES
 To use them in the Store: in Studio open **View > Asset Manager**, click **Bulk Import**, pick the 3 PNGs,
 then right-click each one > **Copy ID** and paste it into `CrateImages` in `src/shared/Config.luau`
 (like `Tier1 = "rbxassetid://123456"`). Until then the Store draws the crates itself.
+
+## HUD button pictures
+`render_icons.py` renders `assets/icon-shop.png`, `icon-items.png`, `icon-stats.png` and `icon-daily.png`.
+Upload them the same way as the crate pictures and paste the IDs into `IconImages` in `src/shared/Config.luau`.
