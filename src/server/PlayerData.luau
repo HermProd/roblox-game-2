@@ -42,6 +42,7 @@ local function newData()
 		Practice = { Day = -1, Rewarded = 0 },
 		Inventory = {}, -- chair skins owned: { [skinId] = true }
 		Equipped = { Chair = Crates.Default },
+		TutorialDone = false, -- the first-time arrow to the Daily Puzzle booth
 		Receipts = {}, -- the last Robux purchase IDs we gave coins for (so a purchase never pays twice)
 	}
 end
@@ -51,6 +52,9 @@ local function normalize(data)
 	local fresh = newData()
 	if type(data) ~= "table" then
 		return fresh
+	end
+	if data.TutorialDone == nil then
+		data.TutorialDone = (tonumber(data.Solves) or 0) > 0 or (tonumber(data.Games) or 0) > 0 -- (old saves: players who already played skip it)
 	end
 	for key, value in fresh do
 		if type(data[key]) ~= type(value) then
@@ -214,6 +218,9 @@ function PlayerData.Send(player)
 		},
 		LoginStreak = data.Login.Streak,
 		CanClaimLogin = data.Login.Claimed ~= day,
+		-- which day of the 7-day calendar the next gift is (and the one claimed today)
+		LoginDay = data.Login.Claimed == day and data.Login.Streak or (data.Login.LastDay == day - 1 and data.Login.Streak + 1 or 1),
+		TutorialDone = data.TutorialDone,
 		Skins = data.Inventory,
 		ChairSkin = data.Equipped.Chair,
 	})
@@ -222,6 +229,14 @@ function PlayerData.Send(player)
 	player:SetAttribute("Title", PlayerData.Title(data))
 	player:SetAttribute("Wins", data.Wins)
 	player:SetAttribute("ChairSkin", data.Equipped.Chair) -- (the lobby chairs read this when you sit down)
+end
+
+function PlayerData.FinishTutorial(player)
+	local data = profiles[player]
+	if data and not data.TutorialDone then
+		data.TutorialDone = true
+		PlayerData.Send(player)
+	end
 end
 
 function PlayerData.AddCoins(player, amount)

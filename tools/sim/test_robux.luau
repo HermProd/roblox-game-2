@@ -37,7 +37,9 @@ local Request = game:GetService("ReplicatedStorage").Remotes.Request
 print("p2 VIP on join:", p2:GetAttribute("VIP"), "diamond chair:", PlayerData.Get(p2).Inventory.DiamondVIP, "p1 VIP:", p1:GetAttribute("VIP"))
 
 -- the ROBUX tab
-named("RobuxIcon").Activated:Fire()
+named("StoreIcon").Activated:Fire()
+SIM.advance(0.5)
+named("RobuxTab").Activated:Fire()
 SIM.advance(0.5)
 local title = find("TextLabel", function(l) return l.Text == "ROBUX SHOP" end)
 print("robux tab open:", title ~= nil, "page shown:", find("Frame", function(f) return f.Name == "RobuxPage" end).Visible)

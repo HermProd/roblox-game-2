@@ -69,6 +69,7 @@ local function startDaily(player, difficulty)
 		record.InProgress = nil
 	end
 	Match.new("Daily", { player }, { Seed = Puzzle.DailySeed(day, difficulty), Difficulty = difficulty, Daily = day, Restore = restore })
+	PlayerData.FinishTutorial(player)
 	return { Ok = true }
 end
 
@@ -197,6 +198,10 @@ actions.EquipSkin = Shop.Equip
 actions.Practice = startPractice
 actions.Daily = startDaily
 actions.ClaimLogin = claimLogin
+actions.SkipTutorial = function(player)
+	PlayerData.FinishTutorial(player)
+	return { Ok = true }
+end
 actions.Profile = function(player)
 	PlayerData.Send(player)
 	return { Ok = true }

@@ -824,6 +824,7 @@ local function stall(position, target, title, color, difficulties, onUse)
 			onUse(player, difficulty)
 		end, 6)
 	end
+	return cf
 end
 
 -- A round hut with a stepped roof (like a yurt)
@@ -990,9 +991,14 @@ function Lobby.Build(hooks)
 	fountain(PLAZA)
 
 	-- Daily Puzzle and Practice booths on the plaza: each window starts that game right away
-	stall(PLAZA + Vector3.new(-15, 0, -14), PLAZA, "DAILY PUZZLE", GOLD, { "Easy", "Hard" }, function(player, difficulty)
+	local dailyStall = stall(PLAZA + Vector3.new(-15, 0, -14), PLAZA, "DAILY PUZZLE", GOLD, { "Easy", "Hard" }, function(player, difficulty)
 		hooks.Play(player, "Daily", difficulty)
 	end)
+	-- where the first-time tutorial arrow points (in front of the Daily Puzzle booth's windows)
+	local tutorialTarget = part({ Name = "TutorialTarget", Size = Vector3.new(1, 1, 1), CFrame = dailyStall * CFrame.new(0, 3, -4), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, Parent = workspace })
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "Target"
+	attachment.Parent = tutorialTarget
 	stall(PLAZA + Vector3.new(15, 0, -14), PLAZA, "PRACTICE", Color3.fromRGB(170, 110, 255), { "Easy", "Normal", "Hard" }, function(player, difficulty)
 		hooks.Play(player, "Practice", difficulty)
 	end)

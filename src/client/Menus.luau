@@ -6,6 +6,8 @@ local UI = require(script.Parent.UI)
 local Net = require(script.Parent.Net)
 local Notify = require(script.Parent.Notify)
 local Shop = require(script.Parent.Shop)
+local Rewards = require(script.Parent.Rewards)
+local Tutorial = require(script.Parent.Tutorial)
 local Admin = require(script.Parent.Admin)
 local Format = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Format"))
 local C = UI.Colors
@@ -46,6 +48,7 @@ local function toggle(panel)
 	playMenu.Visible, statsPanel.Visible = false, false
 	Shop.Close()
 	Admin.Close()
+	Rewards.Close()
 	if open then
 		UI.PopIn(panel)
 		UI.Select(panel:FindFirstChild("First", true))
@@ -64,17 +67,12 @@ UI.Button({
 }, function()
 	toggle(playMenu)
 end)
-UI.Button({ Text = "STATS", Color = C.Blue, Position = UDim2.fromOffset(16, 200), Size = UDim2.fromOffset(120, 48), Parent = hud }, function()
-	toggle(statsPanel)
-end)
-local rewardButton = UI.Button({ Text = "DAILY GIFT!", Color = C.Orange, Position = UDim2.fromOffset(16, 256), Size = UDim2.fromOffset(160, 48), Visible = false, Parent = hud }, function()
-	Net.Ask("ClaimLogin")
-end)
--- Store, Inventory and Robux shop icons: big tilted icon tiles down the right side, name underneath
+-- Shop, Items, Stats and Gift: big tilted icon tiles on the left, name underneath (2 x 2)
 local iconCount = 0
 local function iconButton(name, emoji, caption, color, onClick)
 	iconCount += 1
-	local button = UI.Button({ Name = name, Text = "", Color = color, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -24, 0.5, -150 + (iconCount - 1) * 104), Size = UDim2.fromOffset(78, 78), Parent = hud }, onClick)
+	local column, row = (iconCount - 1) % 2, (iconCount - 1) // 2
+	local button = UI.Button({ Name = name, Text = "", Color = color, Position = UDim2.fromOffset(16 + column * 94, 202 + row * 100), Size = UDim2.fromOffset(78, 78), Parent = hud }, onClick)
 	button.BackgroundTransparency = 1
 	button:FindFirstChildOfClass("UIStroke"):Destroy()
 	local tile = UI.Make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), Position = UDim2.fromOffset(4, -4), Size = UDim2.fromOffset(62, 62), Rotation = -8, Parent = button })
@@ -89,11 +87,13 @@ end
 local function openShop(tab)
 	playMenu.Visible, statsPanel.Visible = false, false
 	Admin.Close()
+	Rewards.Close()
 	Shop.Open(tab)
 end
 Admin.Init(hud, function()
 	playMenu.Visible, statsPanel.Visible = false, false
 	Shop.Close()
+	Rewards.Close()
 end)
 iconButton("StoreIcon", "🛒", "Shop", C.Red, function()
 	openShop("Crates")
@@ -101,9 +101,21 @@ end)
 iconButton("InventoryIcon", "🎒", "Items", C.Blue, function()
 	openShop("Inventory")
 end)
-iconButton("RobuxIcon", "💎", "Robux", C.Green, function()
-	openShop("Robux")
+iconButton("StatsIcon", "📊", "Stats", C.Purple, function()
+	Rewards.Close()
+	toggle(statsPanel)
 end)
+local giftButton = iconButton("GiftIcon", "🎁", "Gift", C.Orange, function()
+	playMenu.Visible, statsPanel.Visible = false, false
+	Shop.Close()
+	Admin.Close()
+	Rewards.Open()
+end)
+-- a red "!" on the gift while today's reward is waiting
+local giftBadge = UI.Make("Frame", { BackgroundColor3 = C.Red, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(66, 0), Size = UDim2.fromOffset(28, 28), Visible = false, ZIndex = 3, Parent = giftButton })
+UI.Corner(giftBadge, 14)
+UI.Stroke(giftBadge, 3)
+UI.Label({ Text = "!", Size = UDim2.fromScale(1, 1), TextColor3 = C.White, ZIndex = 3, Parent = giftBadge })
 
 local padHint = UI.Label({
 	Text = "Press Y to play",
@@ -273,7 +285,7 @@ local function refresh(p)
 	titleText.Text = p.Title
 	xpFill.Size = UDim2.fromScale(math.clamp(p.XP / math.max(1, p.XPNeeded), 0, 1), 1)
 	xpText.Text = Format.Number(p.XP) .. " / " .. Format.Number(p.XPNeeded) .. " XP"
-	rewardButton.Visible = p.CanClaimLogin and not inGame
+	giftBadge.Visible = p.CanClaimLogin == true
 	local values = {
 		["Wins"] = p.Wins,
 		["Losses"] = p.Losses,
@@ -363,10 +375,16 @@ function Menus.SetInGame(value)
 		Shop.Close()
 		Admin.Close()
 	end
-	if Net.Data then
-		rewardButton.Visible = Net.Data.CanClaimLogin and not value
+	if value then
+		Rewards.Close()
 	end
+	Tutorial.SetInGame(value)
 end
+
+Rewards.CanAutoOpen = function()
+	return not inGame and not Shop.IsOpen()
+end
+Tutorial.Start()
 
 Net.Ask("Profile")
 return Menus
