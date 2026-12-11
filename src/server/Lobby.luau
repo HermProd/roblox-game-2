@@ -720,14 +720,14 @@ function Lobby.Build(hooks)
 	path({ Vector3.new(0, 0, 118), Vector3.new(0, 0, 86) }, 10) -- spawn to the plaza
 	path({ Vector3.new(0, 0, 38), Vector3.new(mainSouth.X, 0, mainSouth.Z + 6), mainSouth }, 9) -- plaza to the big bridge
 	path({ mainNorth, Vector3.new(mainNorth.X, 0, mainNorth.Z - 10), MEADOW }, 8) -- bridge to the picnic meadow
-	path({ Vector3.new(24, 0, 72), Vector3.new(124, 0, 72) }, 7) -- the 1V1 avenue
-	path({ Vector3.new(124, 0, 72), Vector3.new(126, 0, 46), Vector3.new(92, 0, 30) }, 6) -- on to the dock
-	path({ Vector3.new(-24, 0, 72), Vector3.new(-84, 0, 72) }, 7) -- the 2V2 avenue
-	path({ Vector3.new(-84, 0, 72), Vector3.new(-98, 0, 46), Vector3.new(westSouth.X, 0, westSouth.Z + 8), westSouth }, 6) -- west: the small bridge
-	path({ Vector3.new(-84, 0, 72), Vector3.new(-112, 0, 92) }, 6) -- to the campsite
+	path({ Vector3.new(24, 0, 72), Vector3.new(148, 0, 72) }, 7) -- the 1V1 avenue
+	path({ Vector3.new(148, 0, 72), Vector3.new(148, 0, 44), Vector3.new(92, 0, 30) }, 6) -- on to the dock
+	path({ Vector3.new(-24, 0, 72), Vector3.new(-92, 0, 72) }, 7) -- the 2V2 avenue
+	path({ Vector3.new(-92, 0, 72), Vector3.new(-102, 0, 46), Vector3.new(westSouth.X, 0, westSouth.Z + 8), westSouth }, 6) -- west: the small bridge
+	path({ Vector3.new(-92, 0, 72), Vector3.new(-114, 0, 94) }, 6) -- to the campsite
 	path({ westNorth, Vector3.new(westNorth.X - 6, 0, westNorth.Z - 20), Vector3.new(-118, 0, -76) }, 6) -- to the hut
-	path({ Vector3.new(-98, 0, 46), Vector3.new(-130, 0, 8) }, 6) -- to the waterfall view
-	path({ Vector3.new(-18, 0, 44), Vector3.new(-48, 0, 34), Vector3.new(-48, 0, -18) }, 6) -- the Free For All corner
+	path({ Vector3.new(-102, 0, 46), Vector3.new(-130, 0, 8) }, 6) -- to the waterfall view
+	path({ Vector3.new(-18, 0, 44), Vector3.new(-48, 0, 34), Vector3.new(-48, 0, -20) }, 6) -- the Free For All corner
 
 	-- ===== Spawn and central plaza =====
 	local spawn = Instance.new("SpawnLocation")
@@ -828,24 +828,24 @@ function Lobby.Build(hooks)
 	-- ===== Matchmaking tables, right by the plaza =====
 	-- 1V1 avenue (east): 6 Easy tables on the north side, 6 Hard on the south side, signs facing the path
 	for i = 1, 6 do
-		local x = 34 + (i - 1) * 17
-		station("Duel", "Easy", Vector3.new(x, 0, 60), Vector3.new(x, 0, 72), hooks)
-		station("Duel", "Hard", Vector3.new(x, 0, 84), Vector3.new(x, 0, 72), hooks)
+		local x = 32 + (i - 1) * 21
+		station("Duel", "Easy", Vector3.new(x, 0, 57), Vector3.new(x, 0, 72), hooks)
+		station("Duel", "Hard", Vector3.new(x, 0, 87), Vector3.new(x, 0, 72), hooks)
 	end
-	areaSign(Vector3.new(136, 0, 72), Vector3.new(0, 0, 72), "1V1", "Green tables: Easy  ·  Red tables: Hard")
+	areaSign(Vector3.new(154, 0, 72), Vector3.new(0, 0, 72), "1V1", "Green tables: Easy  ·  Red tables: Hard")
 	-- 2V2 avenue (west): 3 Easy tables on the north side, 3 Hard on the south side
 	for i = 1, 3 do
-		local x = -38 - (i - 1) * 18
-		station("Teams", "Easy", Vector3.new(x, 0, 58), Vector3.new(x, 0, 72), hooks)
-		station("Teams", "Hard", Vector3.new(x, 0, 86), Vector3.new(x, 0, 72), hooks)
+		local x = -38 - (i - 1) * 23
+		station("Teams", "Easy", Vector3.new(x, 0, 56), Vector3.new(x, 0, 72), hooks)
+		station("Teams", "Hard", Vector3.new(x, 0, 88), Vector3.new(x, 0, 72), hooks)
 	end
-	areaSign(Vector3.new(-94, 0, 88), Vector3.new(-50, 0, 72), "2V2", "Green tables: Easy  ·  Red tables: Hard")
+	areaSign(Vector3.new(-110, 0, 70), Vector3.new(-50, 0, 72), "2V2", "Green tables: Easy  ·  Red tables: Hard")
 	-- Free For All corner (north-west, by the river): 2 Easy and 2 Hard round tables
-	for _, x in { -34, -62 } do
-		station("FFA", "Easy", Vector3.new(x, 0, 22), Vector3.new(-48, 0, 22), hooks)
-		station("FFA", "Hard", Vector3.new(x, 0, -6), Vector3.new(-48, 0, -6), hooks)
+	for _, x in { -30, -66 } do
+		station("FFA", "Easy", Vector3.new(x, 0, 26), Vector3.new(-48, 0, 26), hooks)
+		station("FFA", "Hard", Vector3.new(x, 0, -8), Vector3.new(-48, 0, -8), hooks)
 	end
-	areaSign(Vector3.new(-48, 0, -24), Vector3.new(-48, 0, 20), "FREE FOR ALL", "Easy: nearer the plaza  ·  Hard: by the river")
+	areaSign(Vector3.new(-48, 0, -28), Vector3.new(-48, 0, 20), "FREE FOR ALL", "Easy: nearer the plaza  ·  Hard: by the river")
 
 	-- the park's big sign across the river, and a picnic spot in the meadow
 	local title = board(Vector3.new(0, 0, -128), Vector3.new(0, 0, 0), 46, 12, GOLD)
@@ -911,15 +911,15 @@ function Lobby.Build(hooks)
 	local keepClear = {
 		{ PLAZA.X, PLAZA.Z, 34 }, { 0, 112, 14 }, { -16, 118, 8 },
 		{ -56, 104, 13 }, { -30, 104, 13 }, { 30, 104, 13 }, { 58, 104, 15 },
-		{ -48, 8, 32 }, { -94, 88, 11 }, { 136, 72, 11 }, { -48, -24, 11 },
+		{ -48, 9, 36 }, { -110, 70, 11 }, { 154, 72, 11 }, { -48, -28, 11 },
 		{ MEADOW.X, MEADOW.Z, 12 }, { 0, -128, 26 }, { -124, 100, 22 },
 		{ -124, -86, 16 }, { -166, riverZ(-166), 24 }, { -134, 4, 10 }, { 85, 18, 14 },
 	}
 	for i = 1, 6 do
-		table.insert(keepClear, { 34 + (i - 1) * 17, 72, 20 })
+		table.insert(keepClear, { 32 + (i - 1) * 21, 72, 22 })
 	end
 	for i = 1, 3 do
-		table.insert(keepClear, { -38 - (i - 1) * 18, 72, 22 })
+		table.insert(keepClear, { -38 - (i - 1) * 23, 72, 24 })
 	end
 	local placed = {}
 	local function clear(x, z, radius)
