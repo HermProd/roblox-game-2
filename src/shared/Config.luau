@@ -116,7 +116,7 @@ local Config = {
 	-- ===== Robux shop (the 💎 ROBUX tab in the Store) =====
 	-- Make each of these on create.roblox.com > your game > Monetization (Developer Products for the coin
 	-- packs, Passes for the passes), then paste its ID number here in place of the 0.
-	-- An ID of 0 means "not made yet": its button says COMING SOON and nothing can be bought.
+	-- An ID of 0 means "not made yet": its button says SOON and nothing can be bought.
 	-- Robux here is only the price shown until Roblox sends the real one (set the real price on the website).
 	CoinPacks = {
 		{ Id = 3743354085, Coins = 500, Robux = 25, Name = "Pouch of Coins" },
