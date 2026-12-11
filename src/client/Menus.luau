@@ -387,7 +387,16 @@ for i = 1, 3 do
 			Notify.Toast(result.Error, "info")
 		end
 	end)
-	questRows[i] = { Row = row, Text = text, Bar = bar, Count = count, Claim = claim }
+	-- a gold coin (same as the coin counter at the top) in front of the reward, so it's clear it's coins
+	local coin = UI.Make("Frame", { Name = "Coin", BackgroundColor3 = Color3.fromRGB(255, 220, 90), AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, -30, 0.5, 0), Size = UDim2.fromOffset(32, 32), ZIndex = 13, Parent = claim })
+	UI.Corner(coin, 16)
+	UI.Stroke(coin, 3)
+	UI.Label({ Text = "C", Size = UDim2.fromScale(1, 1), TextColor3 = Color3.fromRGB(200, 140, 20), ZIndex = 14, Parent = coin })
+	local padding = claim:FindFirstChildOfClass("UIPadding")
+	if padding then
+		padding.PaddingLeft = UDim.new(0, 40) -- (room for the coin)
+	end
+	questRows[i] = { Row = row, Text = text, Bar = bar, Count = count, Claim = claim, Coin = coin, Padding = padding }
 end
 
 local questDone = {} -- [quest text] = whether it was finished last time we looked (plays the "quest done" sound once)
@@ -409,10 +418,14 @@ local function refreshQuests(p)
 			if q.Claimed then
 				r.Claim.Text, r.Claim.BackgroundColor3 = "✓ CLAIMED", C.Grey
 			elseif q.Done then
-				r.Claim.Text, r.Claim.BackgroundColor3 = "CLAIM " .. q.Coins, C.Green
+				r.Claim.Text, r.Claim.BackgroundColor3 = "CLAIM\n" .. q.Coins .. " coins", C.Green
 				waiting += 1
 			else
-				r.Claim.Text, r.Claim.BackgroundColor3 = "🪙 " .. q.Coins, C.Blue
+				r.Claim.Text, r.Claim.BackgroundColor3 = q.Coins .. " coins", C.Blue
+			end
+			r.Coin.Visible = not q.Claimed
+			if r.Padding then
+				r.Padding.PaddingLeft = UDim.new(0, q.Claimed and 8 or 40)
 			end
 			if q.Done and not q.Claimed and questDone[q.Text] == false then
 				UI.Sound("Quest") -- (it just got finished)
