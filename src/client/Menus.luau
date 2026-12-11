@@ -8,6 +8,7 @@ local Notify = require(script.Parent.Notify)
 local Shop = require(script.Parent.Shop)
 local Rewards = require(script.Parent.Rewards)
 local Tutorial = require(script.Parent.Tutorial)
+local Music = require(script.Parent.Music)
 local Admin = require(script.Parent.Admin)
 local Format = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Format"))
 local C = UI.Colors
@@ -379,6 +380,7 @@ function Menus.SetInGame(value)
 		Rewards.Close()
 	end
 	Tutorial.SetInGame(value)
+	Music.SetInGame(value)
 end
 
 Rewards.CanAutoOpen = function()

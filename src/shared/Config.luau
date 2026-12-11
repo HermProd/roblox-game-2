@@ -80,6 +80,12 @@ local Config = {
 	-- (and anyone testing in Roblox Studio). Add more Roblox user IDs here, e.g. { 12345678 }.
 	Admins = {},
 
+	-- Background music (loops the whole time; quieter during a puzzle so you can think).
+	-- Players can turn it off with the 🔊 button in the top-right corner.
+	Music = "rbxassetid://133042737445348",
+	MusicVolume = 0.35,
+	MusicVolumeInGame = 0.15,
+
 	-- Sounds for opening crates. These are Roblox's built-in sounds; for better ones, find sounds in the
 	-- Creator Store (Toolbox > Audio) and paste their IDs here like "rbxassetid://123456".
 	Sounds = {
