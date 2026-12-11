@@ -52,7 +52,7 @@ function Purchases.CheckPasses(player)
 	for id, key in passKeyById do
 		task.spawn(function()
 			local ok, owns = pcall(MarketplaceService.UserOwnsGamePassAsync, MarketplaceService, player.UserId, id)
-			if ok and owns and player.Parent then
+			if ok and owns == true and player.Parent then
 				givePass(player, key, false)
 			end
 		end)

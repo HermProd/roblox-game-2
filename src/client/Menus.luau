@@ -69,40 +69,59 @@ UI.Button({
 }, function()
 	toggle(playMenu)
 end)
--- Shop, Items, Stats and Daily: big tilted icon tiles on the left (2 x 2), name underneath.
--- They feel alive: each one gently sways and bobs (out of step with the others), has a glossy shine,
--- and its icon does a little hop every few seconds. The Daily one wiggles while a reward is waiting.
-local OUTLINE = Color3.fromRGB(20, 14, 35)
+-- Shop, Items, Stats and Daily: a row of four glossy 3D cartoon objects (rendered in Blender, see
+-- tools/blender/render_icons.py), each floating over a soft shadow with its name on a dark navy nameplate.
+-- They feel alive: each one gently sways and bobs (out of step with the others), hops now and then, and
+-- has a couple of small twinkling sparkles. The Daily one wiggles while a reward is waiting.
+local NAVY_EDGE = Color3.fromRGB(10, 8, 26)
+local BUTTON_W, BUTTON_H, GAP = 86, 108, 8
+local ROW_X, ROW_Y = 16, 200
 local iconCount = 0
-local tiles = {} -- { Tile, Shadow, Icon, Phase, Wiggle }
-local function iconButton(name, emoji, caption, color, onClick, imageKey)
+local tiles = {} -- { Icon, Home, Shadow, Sparkles, Phase, Wiggle, Hover }
+local function iconButton(name, emoji, caption, onClick, imageKey)
 	iconCount += 1
-	local column, row = (iconCount - 1) % 2, (iconCount - 1) // 2
-	local button = UI.Button({ Name = name, Text = "", Color = color, Position = UDim2.fromOffset(16 + column * 94, 202 + row * 100), Size = UDim2.fromOffset(78, 78), Parent = hud }, onClick)
+	local button = UI.Button({
+		Name = name,
+		Text = "",
+		Position = UDim2.fromOffset(ROW_X + (iconCount - 1) * (BUTTON_W + GAP), ROW_Y),
+		Size = UDim2.fromOffset(BUTTON_W, BUTTON_H),
+		Parent = hud,
+	}, onClick)
 	button.BackgroundTransparency = 1
-	button:FindFirstChildOfClass("UIStroke"):Destroy()
-	local shadow = UI.Make("Frame", { BackgroundColor3 = OUTLINE, BackgroundTransparency = 0.45, Position = UDim2.fromOffset(8, 0), Size = UDim2.fromOffset(62, 62), Rotation = -8, Parent = button })
-	UI.Corner(shadow, 14)
-	local tile = UI.Make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), Position = UDim2.fromOffset(4, -4), Size = UDim2.fromOffset(62, 62), Rotation = -8, Parent = button })
-	UI.Corner(tile, 14)
-	UI.Stroke(tile, 4, OUTLINE)
-	UI.Make("UIGradient", { Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.4), color:Lerp(Color3.new(0, 0, 0), 0.1)), Rotation = 90, Parent = tile })
-	-- glossy shine on the top half
-	local shine = UI.Make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.55, BorderSizePixel = 0, Position = UDim2.fromOffset(5, 4), Size = UDim2.new(1, -10, 0.42, 0), Parent = tile })
-	UI.Corner(shine, 10)
-	UI.Make("UIGradient", { Transparency = NumberSequence.new(0.1, 1), Rotation = 90, Parent = shine })
-	-- the Blender picture if it's been uploaded (a bit bigger than the tile, so it pops out), else the emoji
+	-- no box around it (just the object), and no padding so the pieces sit where they're placed
+	for _, child in button:GetChildren() do
+		if child:IsA("UIStroke") or child:IsA("UIPadding") then
+			child:Destroy()
+		end
+	end
+	-- soft shadow under the object, so it looks like it floats above the world (two layers = soft edge)
+	local shadow = UI.Make("Frame", { BackgroundColor3 = NAVY_EDGE, BackgroundTransparency = 0.72, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 78), Size = UDim2.fromOffset(66, 16), Parent = button })
+	UI.Corner(shadow, 8)
+	local shadowCore = UI.Make("Frame", { BackgroundColor3 = NAVY_EDGE, BackgroundTransparency = 0.55, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, -18, 1, -6), Parent = shadow })
+	UI.Corner(shadowCore, 6)
+	-- the object: the Blender picture if it's been uploaded, else an emoji stand-in
 	local image = Config.IconImages and Config.IconImages[imageKey]
 	local icon
 	if image and image ~= "" then
-		icon = UI.Make("ImageLabel", { Image = image, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit, Position = UDim2.fromScale(-0.12, -0.16), Size = UDim2.fromScale(1.24, 1.24), ZIndex = 2, Parent = tile })
+		icon = UI.Make("ImageLabel", { Image = image, BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 40), Size = UDim2.fromOffset(84, 84), ZIndex = 2, Parent = button })
 	else
-		icon = UI.Label({ Text = emoji, Position = UDim2.fromScale(0.12, 0.1), Size = UDim2.fromScale(0.76, 0.76), ZIndex = 2, Parent = tile })
+		icon = UI.Label({ Text = emoji, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 42), Size = UDim2.fromOffset(62, 62), ZIndex = 2, Parent = button })
 	end
-	local iconHome = icon.Position
-	local label = UI.Label({ Text = caption, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, -18), Size = UDim2.fromOffset(100, 26), TextColor3 = C.White, Parent = button })
-	UI.TextStroke(label, 3)
-	local entry = { Tile = tile, Shadow = shadow, Icon = icon, Home = iconHome, Phase = iconCount * 1.7, Wiggle = false, Hover = false }
+	-- dark navy rounded nameplate with bold white lettering
+	local plate = UI.Make("Frame", { BackgroundColor3 = Color3.fromRGB(48, 44, 100), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 0), Size = UDim2.fromOffset(BUTTON_W - 4, 26), ZIndex = 3, Parent = button })
+	UI.Corner(plate, 13)
+	UI.Stroke(plate, 3, NAVY_EDGE)
+	-- a little lighter on top, like a rounded plate catching the light
+	UI.Make("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(110, 110, 135)), Rotation = 90, Parent = plate })
+	local label = UI.Label({ Text = caption, Position = UDim2.fromOffset(4, 1), Size = UDim2.new(1, -8, 1, -2), TextColor3 = C.White, ZIndex = 4, Parent = plate })
+	UI.TextStroke(label, 2.5)
+	-- a couple of small sparkles around the object (they twinkle in turn)
+	local sparkles = {}
+	for i, spot in { Vector2.new(10, 14), Vector2.new(76, 30) } do
+		local sparkle = UI.Label({ Text = "✦", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(spot.X, spot.Y), Size = UDim2.fromOffset(14, 14), TextColor3 = Color3.fromRGB(255, 248, 200), ZIndex = 5, Parent = button })
+		table.insert(sparkles, { Label = sparkle, Phase = i * 1.3 + iconCount * 0.9 })
+	end
+	local entry = { Icon = icon, Home = icon.Position, Shadow = shadow, Sparkles = sparkles, Phase = iconCount * 1.7, Wiggle = false, Hover = false }
 	button.MouseEnter:Connect(function()
 		entry.Hover = true
 	end)
@@ -123,26 +142,36 @@ task.spawn(function()
 		if hud.Visible then
 			local t = os.clock()
 			for _, e in tiles do
-				local sway = math.sin(t * 1.6 + e.Phase) * 3
+				local sway = math.sin(t * 1.6 + e.Phase) * 4
 				local bob = math.sin(t * 2.1 + e.Phase) * 2
+				local grow = 1
 				if e.Hover then
-					sway, bob = 0, -3 -- straightens up and lifts when you point at it
+					sway, bob, grow = 0, -4, 1.1 -- straightens up, lifts and grows when you point at it
 				end
-				local rotation = -8 + sway
+				local rotation = -6 + sway
 				if e.Wiggle then
 					-- a reward is waiting: a quick wiggle every couple of seconds
 					local k = (t + e.Phase) % 2.2
 					if k < 0.5 then
-						rotation += math.sin(k * 40) * 10 * (1 - k / 0.5)
+						rotation += math.sin(k * 40) * 12 * (1 - k / 0.5)
 					end
 				end
-				e.Tile.Rotation = rotation
-				e.Tile.Position = UDim2.fromOffset(4, -4 + bob)
-				e.Shadow.Rotation = rotation
-				-- the icon hops now and then
+				-- the object hops now and then; its shadow shrinks while it's in the air
 				local hop = (t * 0.5 + e.Phase * 0.37) % 4
-				local lift = hop < 0.35 and math.sin(hop / 0.35 * math.pi) * 6 or 0
-				e.Icon.Position = e.Home + UDim2.fromOffset(0, -lift)
+				local lift = hop < 0.35 and math.sin(hop / 0.35 * math.pi) * 7 or 0
+				e.Icon.Rotation = rotation
+				e.Icon.Position = e.Home + UDim2.fromOffset(0, bob - lift)
+				local size = e.Icon:IsA("ImageLabel") and 84 or 62
+				e.Icon.Size = UDim2.fromOffset(size * grow, size * grow)
+				local squash = 1 - (lift + math.max(0, -bob)) / 40
+				e.Shadow.Size = UDim2.fromOffset(66 * squash, 16 * squash)
+				for _, sp in e.Sparkles do
+					local k = (t * 0.8 + sp.Phase) % 3
+					local twinkle = k < 0.6 and math.sin(k / 0.6 * math.pi) or 0
+					sp.Label.TextTransparency = 1 - twinkle
+					sp.Label.Rotation = k * 60
+					sp.Label.Size = UDim2.fromOffset(8 + twinkle * 10, 8 + twinkle * 10)
+				end
 			end
 		end
 		task.wait(0.03)
@@ -159,27 +188,27 @@ Admin.Init(hud, function()
 	Shop.Close()
 	Rewards.Close()
 end)
-iconButton("StoreIcon", "🛒", "Shop", C.Red, function()
+iconButton("StoreIcon", "🏪", "Shop", function()
 	openShop("Crates")
 end, "Shop")
-iconButton("InventoryIcon", "🎒", "Items", C.Blue, function()
+iconButton("InventoryIcon", "🎒", "Items", function()
 	openShop("Inventory")
 end, "Items")
-iconButton("StatsIcon", "📊", "Stats", C.Purple, function()
+iconButton("StatsIcon", "⭐", "Stats", function()
 	Rewards.Close()
 	toggle(statsPanel)
 end, "Stats")
-local giftButton, giftTile = iconButton("GiftIcon", "🎁", "Daily", C.Orange, function()
+local giftButton, giftTile = iconButton("GiftIcon", "📅", "Daily", function()
 	playMenu.Visible, statsPanel.Visible = false, false
 	Shop.Close()
 	Admin.Close()
 	Rewards.Open()
 end, "Daily")
 -- a red "!" on the gift while today's reward is waiting
-local giftBadge = UI.Make("Frame", { BackgroundColor3 = C.Red, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(66, 0), Size = UDim2.fromOffset(28, 28), Visible = false, ZIndex = 3, Parent = giftButton })
+local giftBadge = UI.Make("Frame", { BackgroundColor3 = C.Red, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(BUTTON_W - 10, 8), Size = UDim2.fromOffset(26, 26), Visible = false, ZIndex = 6, Parent = giftButton })
 UI.Corner(giftBadge, 14)
 UI.Stroke(giftBadge, 3)
-UI.Label({ Text = "!", Size = UDim2.fromScale(1, 1), TextColor3 = C.White, ZIndex = 3, Parent = giftBadge })
+UI.Label({ Text = "!", Size = UDim2.fromScale(1, 1), TextColor3 = C.White, ZIndex = 6, Parent = giftBadge })
 
 local padHint = UI.Label({
 	Text = "Press Y to play",

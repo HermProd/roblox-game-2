@@ -119,14 +119,14 @@ local Config = {
 	-- An ID of 0 means "not made yet": its button says COMING SOON and nothing can be bought.
 	-- Robux here is only the price shown until Roblox sends the real one (set the real price on the website).
 	CoinPacks = {
-		{ Id = 0, Coins = 500, Robux = 25, Name = "Pouch of Coins" },
-		{ Id = 0, Coins = 1500, Robux = 65, Name = "Bag of Coins" },
-		{ Id = 0, Coins = 4000, Robux = 150, Name = "Chest of Coins" },
-		{ Id = 0, Coins = 12000, Robux = 400, Name = "Vault of Coins" },
+		{ Id = 3743354085, Coins = 500, Robux = 25, Name = "Pouch of Coins" },
+		{ Id = 3743354305, Coins = 1500, Robux = 65, Name = "Bag of Coins" },
+		{ Id = 3743354618, Coins = 4000, Robux = 150, Name = "Chest of Coins" },
+		{ Id = 3743354925, Coins = 12000, Robux = 400, Name = "Vault of Coins" },
 	},
 	GamePasses = {
-		DoubleCoins = { Id = 0, Robux = 25, Name = "2x Coins", Description = "Double the coins from every match, Daily Puzzle and practice win. Forever!" },
-		VIP = { Id = 0, Robux = 99, Name = "VIP", Description = "The animated Diamond VIP chair, a VIP tag over your head and double daily gift coins." },
+		DoubleCoins = { Id = 2118068844, Robux = 25, Name = "2x Coins", Description = "Double the coins from every match, Daily Puzzle and practice win. Forever!" },
+		VIP = { Id = 2118392684, Robux = 99, Name = "VIP", Description = "The animated Diamond VIP chair, a VIP tag over your head and double daily gift coins." },
 	},
 }
 

@@ -24,7 +24,7 @@ print("rewards before delay:", frame("DailyRewards").Visible, "tutorial:", frame
 SIM.advance(1.5)
 print("rewards popped up:", frame("DailyRewards").Visible, "tutorial waits:", frame("TutorialBanner").Visible)
 print("new player tutorial done?", PlayerData.Get(p1).TutorialDone)
-print("gift badge:", find("Frame", function(f) return f.Parent and f.Parent.Name == "GiftIcon" and f.BackgroundTransparency ~= 1 and f.Size ~= nil and f.ZIndex == 3 end) ~= nil)
+print("gift badge:", find("Frame", function(f) return f.Parent and f.Parent.Name == "GiftIcon" and f.BackgroundTransparency ~= 1 and f.Size ~= nil and f.ZIndex == 6 end) ~= nil)
 local coins = PlayerData.Get(p1).Coins
 named("ClaimReward").Activated:Fire()
 SIM.advance(0.3)
