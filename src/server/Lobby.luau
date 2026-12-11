@@ -3,7 +3,7 @@
 --
 --   Middle: the hub: the spawn and the central plaza (fountain, Daily Puzzle and Practice booths),
 --           with the leaderboards, Word of the Day and the daily reward gift by the spawn.
---   East:   the 1V1 avenue: 6 Easy tables on one side and 6 Hard tables on the other.
+--   East:   the 1V1 avenue: 5 Easy tables on one side and 5 Hard tables on the other.
 --   West:   the 2V2 avenue (3 Easy, 3 Hard), and the FREE FOR ALL corner by the river (2 Easy, 2 Hard).
 --   Beyond: the river and its flat wooden bridges, the campsite, a round hut, the waterfall and the dock.
 --
@@ -826,9 +826,9 @@ function Lobby.Build(hooks)
 	end
 
 	-- ===== Matchmaking tables, right by the plaza =====
-	-- 1V1 avenue (east): 6 Easy tables on the north side, 6 Hard on the south side, signs facing the path
-	for i = 1, 6 do
-		local x = 32 + (i - 1) * 21
+	-- 1V1 avenue (east): 5 Easy tables on the north side, 5 Hard on the south side, signs facing the path
+	for i = 1, 5 do
+		local x = 32 + (i - 1) * 24
 		station("Duel", "Easy", Vector3.new(x, 0, 57), Vector3.new(x, 0, 72), hooks)
 		station("Duel", "Hard", Vector3.new(x, 0, 87), Vector3.new(x, 0, 72), hooks)
 	end
@@ -915,8 +915,8 @@ function Lobby.Build(hooks)
 		{ MEADOW.X, MEADOW.Z, 12 }, { 0, -128, 26 }, { -124, 100, 22 },
 		{ -124, -86, 16 }, { -166, riverZ(-166), 24 }, { -134, 4, 10 }, { 85, 18, 14 },
 	}
-	for i = 1, 6 do
-		table.insert(keepClear, { 32 + (i - 1) * 21, 72, 22 })
+	for i = 1, 5 do
+		table.insert(keepClear, { 32 + (i - 1) * 24, 72, 22 })
 	end
 	for i = 1, 3 do
 		table.insert(keepClear, { -38 - (i - 1) * 23, 72, 24 })
