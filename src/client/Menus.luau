@@ -106,7 +106,7 @@ iconButton("StatsIcon", "📊", "Stats", C.Purple, function()
 	Rewards.Close()
 	toggle(statsPanel)
 end)
-local giftButton = iconButton("GiftIcon", "🎁", "Gift", C.Orange, function()
+local giftButton = iconButton("GiftIcon", "🎁", "Daily", C.Orange, function()
 	playMenu.Visible, statsPanel.Visible = false, false
 	Shop.Close()
 	Admin.Close()
