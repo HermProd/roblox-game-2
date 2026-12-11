@@ -80,6 +80,16 @@ local Config = {
 	-- (and anyone testing in Roblox Studio). Add more Roblox user IDs here, e.g. { 12345678 }.
 	Admins = {},
 
+	-- Sounds for opening crates. These are Roblox's built-in sounds; for better ones, find sounds in the
+	-- Creator Store (Toolbox > Audio) and paste their IDs here like "rbxassetid://123456".
+	Sounds = {
+		Tick = "rbxasset://sounds/clickfast.wav", -- the reel clicking past each chair
+		Drop = "rbxasset://sounds/swoosh.wav", -- the crate dropping in
+		Burst = "rbxasset://sounds/electronicpingshort.wav", -- the crate bursting open
+		Win = "rbxasset://sounds/electronicpingshort.wav", -- a Common/Rare prize
+		BigWin = "rbxasset://sounds/victory.wav", -- an Epic/Legendary prize
+	},
+
 	-- ===== Robux shop (the 💎 ROBUX tab in the Store) =====
 	-- Make each of these on create.roblox.com > your game > Monetization (Developer Products for the coin
 	-- packs, Passes for the passes), then paste its ID number here in place of the 0.

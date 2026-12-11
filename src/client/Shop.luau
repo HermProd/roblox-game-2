@@ -18,8 +18,6 @@ local C = UI.Colors
 
 local Shop = {}
 
-local NAVY = Color3.fromRGB(30, 40, 90)
-local NAVY_LIGHT = Color3.fromRGB(48, 64, 135)
 local NAVY_DARK = Color3.fromRGB(16, 22, 50)
 local CARD = Color3.fromRGB(38, 50, 110)
 
@@ -627,20 +625,108 @@ end
 Net.ProfileChanged.Event:Connect(refresh)
 refresh(Net.Data)
 
--- ===== Opening a crate: the spinning reel =====
-local overlay = UI.Make("Frame", { Name = "CrateOpening", BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.45, Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 50, Parent = UI.Root })
-local reelPanel = UI.Make("Frame", { BackgroundColor3 = NAVY, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(680, 380), Parent = overlay })
+-- ===== Opening a crate =====
+-- Built like the egg/case openings in popular games:
+--   1. the crate drops in and shakes harder and harder (its glow hints at the rarity at the end)
+--   2. it bursts: white flash and confetti
+--   3. a reel of chairs spins, clicking as each one passes, and slows down (often just past a rare one)
+--   4. the prize pops up big with spinning rays in its rarity color (Epic/Legendary: screen shake, more confetti)
+-- Press SKIP (or the button again) to jump to the prize.
+local SoundService = game:GetService("SoundService")
+local rng = Random.new()
+local sounds = {}
+for name, id in Config.Sounds do
+	local sound = Instance.new("Sound")
+	sound.Name = "MW_" .. name
+	sound.SoundId = id
+	sound.Volume = 0.6
+	sound.Parent = SoundService
+	sounds[name] = sound
+end
+local function play(name, pitch)
+	local sound = sounds[name]
+	if sound then
+		sound.PlaybackSpeed = pitch or 1
+		pcall(SoundService.PlayLocalSound, SoundService, sound)
+	end
+end
+
+local overlay = UI.Make("Frame", { Name = "CrateOpening", BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.35, Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 50, Parent = UI.Root })
+local stage = UI.Make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(700, 460), Parent = overlay })
+local flash = UI.Make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 60, Parent = overlay })
+
+-- spinning rays (sunburst) behind the crate and the prize
+local rays = UI.Make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromOffset(620, 620), Visible = false, Parent = stage })
+local rayBars = {}
+for i = 1, 12 do
+	local bar = UI.Make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.75, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, 46, 1, 0), Rotation = i * 15, Parent = rays })
+	UI.Make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }), Rotation = 90, Parent = bar })
+	table.insert(rayBars, bar)
+end
+local function setRayColor(color)
+	for _, bar in rayBars do
+		bar.BackgroundColor3 = color
+	end
+end
+local glow = UI.Make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.4, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromOffset(260, 260), Visible = false, Parent = stage })
+UI.Corner(glow, 130)
+UI.Make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.6, 0.6), NumberSequenceKeypoint.new(1, 1) }), Parent = glow })
+local crateHolder = UI.Make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromOffset(118, 118), Parent = stage })
+
+-- confetti: little pieces flying out from the middle
+local confettiColors = { C.Red, C.Gold, C.Green, C.Blue, C.Purple, C.Orange, Color3.new(1, 1, 1) }
+local function confetti(count, colors)
+	for _ = 1, count do
+		local piece = UI.Make("Frame", { BackgroundColor3 = (colors or confettiColors)[rng:NextInteger(1, #(colors or confettiColors))], BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromOffset(rng:NextInteger(8, 16), rng:NextInteger(5, 10)), Rotation = rng:NextInteger(0, 360), ZIndex = 8, Parent = stage })
+		local angle = rng:NextNumber(0, math.pi * 2)
+		local distance = rng:NextNumber(180, 420)
+		local time = rng:NextNumber(0.8, 1.4)
+		UI.Tween(piece, time, { Position = UDim2.new(0.5, math.cos(angle) * distance, 0.45, math.sin(angle) * distance + 120), Rotation = piece.Rotation + rng:NextInteger(-540, 540), BackgroundTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		task.delay(time + 0.1, function()
+			piece:Destroy()
+		end)
+	end
+end
+local function doFlash(strength)
+	flash.BackgroundTransparency = 1 - strength
+	UI.Tween(flash, 0.45, { BackgroundTransparency = 1 })
+end
+local function shakeScreen(amount, time)
+	task.spawn(function()
+		local started = os.clock()
+		while os.clock() - started < time do
+			local k = 1 - (os.clock() - started) / time
+			stage.Position = UDim2.new(0.5, rng:NextInteger(-amount, amount) * k, 0.5, rng:NextInteger(-amount, amount) * k)
+			task.wait(0.02)
+		end
+		stage.Position = UDim2.fromScale(0.5, 0.5)
+	end)
+end
+
+-- the reel
+local reelPanel = UI.Make("Frame", { BackgroundColor3 = Color3.fromRGB(44, 28, 78), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromOffset(680, 230), Visible = false, ZIndex = 5, Parent = stage })
 UI.Corner(reelPanel, 18)
-UI.Stroke(reelPanel, 5, NAVY_DARK)
-local reelTitle = text({ Text = "", Position = UDim2.fromOffset(20, 12), Size = UDim2.new(1, -40, 0, 44), Parent = reelPanel })
-local reelWindow = UI.Make("Frame", { BackgroundColor3 = NAVY_DARK, ClipsDescendants = true, Position = UDim2.fromOffset(20, 66), Size = UDim2.new(1, -40, 0, 170), Parent = reelPanel })
+UI.Stroke(reelPanel, 6, OUTLINE)
+local reelTitle = text({ Text = "", Position = UDim2.fromOffset(20, 8), Size = UDim2.new(1, -40, 0, 36), ZIndex = 5, Parent = reelPanel })
+local reelWindow = UI.Make("Frame", { BackgroundColor3 = NAVY_DARK, ClipsDescendants = true, Position = UDim2.fromOffset(20, 50), Size = UDim2.new(1, -40, 0, 166), ZIndex = 5, Parent = reelPanel })
 UI.Corner(reelWindow, 12)
-local strip = UI.Make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(0, 0, 1, 0), Parent = reelWindow })
-local marker = UI.Make("Frame", { BackgroundColor3 = C.Gold, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.new(0, 5, 1, 0), ZIndex = 5, Parent = reelWindow })
-UI.Stroke(marker, 1)
-local resultLabel = text({ Text = "", Position = UDim2.fromOffset(20, 244), Size = UDim2.new(1, -40, 0, 50), Parent = reelPanel })
+local strip = UI.Make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(0, 0, 1, 0), ZIndex = 5, Parent = reelWindow })
+local marker = UI.Make("Frame", { BackgroundColor3 = C.Gold, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.new(0, 6, 1, 0), ZIndex = 9, Parent = reelWindow })
+UI.Stroke(marker, 2)
+local pointer = text({ Text = "▼", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, 56), Size = UDim2.fromOffset(40, 30), TextColor3 = C.Gold, ZIndex = 9, Parent = reelPanel })
+
+-- the prize
+local reveal = UI.Make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 6, Parent = stage })
+local revealHolder = UI.Make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromOffset(200, 250), ZIndex = 6, Parent = reveal })
+local revealScale = UI.Make("UIScale", { Parent = revealHolder })
+local rarityStamp = text({ Text = "", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.08), Size = UDim2.fromOffset(460, 64), ZIndex = 9, Parent = reveal })
+rarityStamp:FindFirstChildOfClass("UIStroke").Thickness = 4
+local stampScale = UI.Make("UIScale", { Parent = rarityStamp })
+local resultLabel = text({ Text = "", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.72, 0), Size = UDim2.fromOffset(600, 40), ZIndex = 9, Parent = reveal })
+
 local lastCrate, lastSkin = nil, nil
-local equipButton = UI.Button({ Name = "EquipWon", Text = "EQUIP", Color = C.Green, Position = UDim2.new(0, 20, 1, -70), Size = UDim2.fromOffset(190, 54), Visible = false, Parent = reelPanel }, function()
+local buttonRow = UI.Make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.fromOffset(620, 58), ZIndex = 9, Parent = stage })
+local equipButton = UI.Button({ Name = "EquipWon", Text = "EQUIP", Color = C.Green, Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(190, 56), Visible = false, ZIndex = 9, Parent = buttonRow }, function()
 	if lastSkin then
 		local result = Net.Ask("EquipSkin", lastSkin)
 		if result.Ok then
@@ -648,18 +734,29 @@ local equipButton = UI.Button({ Name = "EquipWon", Text = "EQUIP", Color = C.Gre
 		end
 	end
 end)
-local againButton = UI.Button({ Name = "OpenAnother", Text = "OPEN ANOTHER", Color = C.Orange, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, -70), Size = UDim2.fromOffset(220, 54), Visible = false, Parent = reelPanel }, function()
+local againButton = UI.Button({ Name = "OpenAnother", Text = "OPEN ANOTHER", Color = C.Orange, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(220, 56), Visible = false, ZIndex = 9, Parent = buttonRow }, function()
 	if lastCrate then
 		openCrate(lastCrate)
 	end
 end)
-local doneButton = UI.Button({ Name = "DoneOpening", Text = "DONE", Color = C.Blue, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -20, 1, -70), Size = UDim2.fromOffset(150, 54), Visible = false, Parent = reelPanel }, function()
+local doneButton = UI.Button({ Name = "DoneOpening", Text = "DONE", Color = C.Blue, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromOffset(160, 56), Visible = false, ZIndex = 9, Parent = buttonRow }, function()
 	overlay.Visible = false
 	UI.Select(firstPurchase)
 end)
+local skipping = false
+local skipButton = UI.Button({ Name = "SkipOpening", Text = "SKIP ⏩", Color = C.Grey, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(170, 50), Visible = false, ZIndex = 9, Parent = buttonRow }, function()
+	skipping = true
+end)
 
-local CELL, GAP, COUNT, WIN_AT = 120, 10, 40, 34
-local rng = Random.new()
+-- waits, but stops early when SKIP is pressed
+local function pause(seconds)
+	local started = os.clock()
+	while os.clock() - started < seconds and not skipping do
+		task.wait()
+	end
+end
+
+local CELL, GAP, COUNT, WIN_AT = 120, 10, 44, 38
 openCrate = function(crate)
 	if opening then
 		return
@@ -671,35 +768,159 @@ openCrate = function(crate)
 		Notify.Toast(result.Error or "Couldn't buy that crate.", "error")
 		return
 	end
+	skipping = false
 	lastCrate, lastSkin = crate, result.Skin
-	-- fill the reel with random skins from the crate, with the real prize at WIN_AT
-	strip:ClearAllChildren()
-	for i = 1, COUNT do
-		local id = i == WIN_AT and result.Skin or Crates.Roll(crate, rng)
-		local card = skinCard(strip, id, UDim2.fromOffset(CELL, 150))
-		card.Position = UDim2.fromOffset((i - 1) * (CELL + GAP), 10)
-	end
-	strip.Position = UDim2.fromOffset(0, 0)
-	reelTitle.Text = "Opening " .. crate.Name .. "..."
-	resultLabel.Text = ""
-	equipButton.Visible, againButton.Visible, doneButton.Visible = false, false, false
-	overlay.Visible = true
-	UI.PopIn(reelPanel)
-	local windowWidth = 640
-	local target = windowWidth / 2 - ((WIN_AT - 1) * (CELL + GAP) + CELL / 2) + rng:NextInteger(-CELL // 2 + 8, CELL // 2 - 8)
-	local tween = UI.Tween(strip, 4, { Position = UDim2.fromOffset(target, 0) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-	tween.Completed:Wait()
 	local skin = Crates.Skins[result.Skin]
 	local rarity = Crates.Rarities[skin.Rarity]
-	reelTitle.Text = result.New and "NEW CHAIR!" or "You got..."
-	resultLabel.Text = skin.Name .. "  (" .. skin.Rarity .. ")" .. (result.New and "" or ("  ·  already yours: +" .. result.Refund .. " coins"))
-	resultLabel.TextColor3 = rarity.Color
-	UI.PopIn(resultLabel)
+	local rare = skin.Rarity == "Epic" or skin.Rarity == "Legendary"
+
+	-- reset everything
+	overlay.Visible = true
+	reveal.Visible, reelPanel.Visible, rays.Visible = false, false, false
+	equipButton.Visible, againButton.Visible, doneButton.Visible = false, false, false
+	skipButton.Visible = true
+	UI.Select(skipButton)
+	crateHolder:ClearAllChildren()
+	crateHolder.Rotation = 0
+	revealHolder:ClearAllChildren()
+
+	-- 1. the crate drops in, then shakes harder and harder
+	local box = crateArt(crateHolder, crate)
+	box.AnchorPoint, box.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+	local boxScale = UI.Make("UIScale", { Scale = 1.8, Parent = box })
+	crateHolder.Position = UDim2.new(0.5, 0, 0.45, -400)
+	UI.Tween(crateHolder, 0.5, { Position = UDim2.fromScale(0.5, 0.45) }, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out)
+	play("Drop")
+	glow.Visible, glow.BackgroundColor3, glow.Size = true, Color3.new(1, 1, 1), UDim2.fromOffset(240, 240)
+	rays.Visible = true
+	setRayColor(Color3.new(1, 1, 1))
+	pause(0.55)
+	local shakeTime = 1.5
+	local started = os.clock()
+	local nextTick = 0
+	while not skipping do
+		local k = (os.clock() - started) / shakeTime
+		if k >= 1 then
+			break
+		end
+		crateHolder.Rotation = math.sin(os.clock() * (18 + k * 40)) * (3 + k * 16)
+		boxScale.Scale = 1.8 + k * 0.25 + math.sin(os.clock() * 30) * 0.03 * k
+		-- the glow turns the prize's rarity color near the end (a little hint!)
+		glow.BackgroundColor3 = Color3.new(1, 1, 1):Lerp(rarity.Color, math.clamp((k - 0.5) * 2, 0, 1))
+		glow.Size = UDim2.fromOffset(240 + k * 120, 240 + k * 120)
+		if os.clock() > nextTick then
+			play("Tick", 0.8 + k * 0.6)
+			nextTick = os.clock() + 0.22 - k * 0.15
+		end
+		task.wait()
+	end
+
+	-- 2. burst!
+	crateHolder.Rotation = 0
+	play("Burst")
+	doFlash(0.15)
+	confetti(26)
+	UI.Tween(boxScale, 0.25, { Scale = 3 })
+	for _, d in box:GetDescendants() do
+		if d:IsA("GuiObject") then
+			UI.Tween(d, 0.25, { BackgroundTransparency = 1 })
+		end
+	end
+	UI.Tween(box, 0.25, { BackgroundTransparency = 1 })
+	glow.Visible = false
+	pause(0.3)
+	crateHolder:ClearAllChildren()
+	rays.Visible = false
+
+	-- 3. the reel: random chairs from the crate, the prize at WIN_AT, and often a rarer one right after it
+	strip:ClearAllChildren()
+	local tease = nil
+	if skin.Rarity ~= "Legendary" and rng:NextNumber() < 0.6 then
+		for _, id in crate.Skins do
+			if Crates.Skins[id].Rarity == "Legendary" then
+				tease = id
+			end
+		end
+	end
+	for i = 1, COUNT do
+		local id = (i == WIN_AT and result.Skin) or (i == WIN_AT + 1 and tease) or Crates.Roll(crate, rng)
+		local card = skinCard(strip, id, UDim2.fromOffset(CELL, 150))
+		card.Position = UDim2.fromOffset((i - 1) * (CELL + GAP), 8)
+		card.ZIndex = 5
+	end
+	strip.Position = UDim2.fromOffset(0, 0)
+	reelTitle.Text = "Opening the " .. crate.Name .. "..."
+	reelPanel.Visible = true
+	UI.PopIn(reelPanel)
+	local windowWidth = 640
+	-- land on the prize, sometimes right at its edge (so it nearly went to the next one)
+	local edge = CELL // 2 - 6
+	local landing = tease and rng:NextInteger(edge - 18, edge) or rng:NextInteger(-edge, edge)
+	local target = windowWidth / 2 - ((WIN_AT - 1) * (CELL + GAP) + CELL / 2) - landing
+	local tween = UI.Tween(strip, 5, { Position = UDim2.fromOffset(target, 0) }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+	local lastCard = -1
+	local spinStart = os.clock()
+	while os.clock() - spinStart < 5.1 and not skipping do
+		local offset = strip.Position.X.Offset
+		local passed = type(offset) == "number" and math.floor((windowWidth / 2 - offset) / (CELL + GAP)) or lastCard
+		if passed ~= lastCard then
+			lastCard = passed
+			play("Tick", 1.2)
+			marker.Size = UDim2.new(0, 10, 1, 0)
+			UI.Tween(marker, 0.12, { Size = UDim2.new(0, 6, 1, 0) })
+			pointer.Rotation = rng:NextInteger(-12, 12)
+			UI.Tween(pointer, 0.12, { Rotation = 0 })
+		end
+		task.wait()
+	end
+	tween:Cancel()
+	strip.Position = UDim2.fromOffset(target, 0)
+	skipButton.Visible = false
+	pause(0.35)
+
+	-- 4. the prize
+	reelPanel.Visible = false
+	reveal.Visible = true
+	rays.Visible = true
+	setRayColor(rarity.Color)
+	local card = skinCard(revealHolder, result.Skin, UDim2.fromScale(1, 1))
+	card.ZIndex = 6
+	revealScale.Scale = 0.2
+	UI.Tween(revealScale, 0.5, { Scale = 1.15 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	doFlash(rare and 0.9 or 0.5)
+	play(rare and "BigWin" or "Win")
+	confetti(rare and 70 or 30, rare and { rarity.Color, C.Gold, Color3.new(1, 1, 1) } or nil)
+	if rare then
+		shakeScreen(skin.Rarity == "Legendary" and 18 or 10, 0.6)
+	end
+	rarityStamp.Text = (result.New and "NEW " or "") .. string.upper(skin.Rarity) .. "!"
+	rarityStamp.TextColor3 = rarity.Color
+	stampScale.Scale = 2.5
+	UI.Tween(stampScale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	resultLabel.Text = skin.Name .. (skin.ModelName and ("  ·  " .. skin.ModelName) or "") .. (result.New and "" or ("  ·  already yours: +" .. result.Refund .. " coins"))
+	resultLabel.TextColor3 = result.New and C.White or C.Gold
+	-- Legendary: a second burst a moment later
+	if skin.Rarity == "Legendary" then
+		task.delay(0.6, function()
+			confetti(50, { rarity.Color, C.Gold })
+			doFlash(0.5)
+		end)
+	end
 	equipButton.Visible = Net.Data == nil or Net.Data.ChairSkin ~= result.Skin
 	againButton.Visible, doneButton.Visible = true, true
 	UI.Select(againButton)
 	opening = false
 end
+
+-- the rays keep turning
+task.spawn(function()
+	while true do
+		if rays.Visible then
+			rays.Rotation = (os.clock() * 25) % 360
+		end
+		task.wait(0.03)
+	end
+end)
 
 -- ===== Open / close =====
 function Shop.Open(tab)

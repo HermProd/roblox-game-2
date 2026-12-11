@@ -31,7 +31,10 @@ local store = find("Frame", function(f) return f.Name == "Store" end)
 print("store open:", store.Visible)
 print("coins before:", PlayerData.Get(p1).Coins)
 named("FirstPurchase").Activated:Fire()
-SIM.advance(5)
+SIM.advance(1)
+local overlayNow = find("Frame", function(f) return f.Name == "CrateOpening" end)
+print("crate shaking: overlay", overlayNow.Visible, "skip shown", named("SkipOpening").Visible, "again hidden", not named("OpenAnother").Visible)
+SIM.advance(9)
 local owned = {}
 for id in PlayerData.Get(p1).Inventory do table.insert(owned, id) end
 print("after 1 crate: coins", PlayerData.Get(p1).Coins, "owned", table.concat(owned, ","))
