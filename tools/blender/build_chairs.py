@@ -155,8 +155,19 @@ bmesh.ops.translate(bm, vec=Vector((0, -0.15, 1.2)), verts=bm.verts)
 res = bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=Vector((0, 0.9, 0.2)), plane_no=Vector((0, 0.95, 0.3)).normalized(), clear_outer=True)
 shell = new_obj("PodShell", bm)
 smooth(shell, subsurf=1, solidify=0.16)
-seat_c = box("c1", (2.5, 2.3, 0.4), (0, 0.15, 0.1), bevel=0.15, subsurf=2)
-back_c = box("c2", (2.3, 0.4, 2.2), (0, -1.15, 1.5), rot=(math.radians(-8), 0, 0), bevel=0.15, subsurf=2)
+# the cushions are rounded pillows sized to sit fully inside the shell (boxes poked out through it)
+def pillow(name, rx, ry, depth, loc, rot=(0, 0, 0)):
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=32, radius1=1.0, radius2=1.0, depth=depth)
+    bmesh.ops.scale(bm, vec=Vector((rx, ry, 1)), verts=bm.verts)
+    ob = new_obj(name, bm)
+    smooth(ob, subsurf=2, bevel=0.12)
+    ob.rotation_euler = rot
+    ob.location = loc
+    activate(ob); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    return ob
+seat_c = pillow("c1", 1.1, 0.95, 0.4, (0, -0.1, 0.1))
+back_c = pillow("c2", 0.95, 1.0, 0.35, (0, -1.05, 1.4), rot=(math.radians(90 - 8), 0, 0))
 cushion = join("PodCushion", [seat_c, back_c])
 
 # --- Throne body: seat, tall arched back, scrolled armrests, a skirt underneath ---

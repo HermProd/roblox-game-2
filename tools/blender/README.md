@@ -22,6 +22,12 @@
 The game finds the meshes by name and sizes/places them itself. Until they're imported, the chairs are
 built from normal parts, so nothing breaks.
 
+## Updating them after a fix (Studio)
+If the meshes were changed (like the pod cushion fix), import them again: delete **ChairMeshes** from
+**ReplicatedStorage**, then do steps 2-5 above with the new `assets/ChairMeshes.fbx`.
+
+`ingame-throne.png` shows the Cosmic Throne the way the game puts it together (made by `render_ingame_throne.py`).
+
 ## Rebuilding them
 ```
 pip install bpy
