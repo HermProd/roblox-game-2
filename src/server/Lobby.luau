@@ -1,16 +1,13 @@
 -- The lobby: MOUNTAIN RIVER PARK. A little green valley ringed by mountains, with a river running
 -- through it, wooden bridges, and places to hang out between matches.
 --
---   South:  the spawn and the central plaza (fountain, Daily Puzzle and Practice stalls, leaderboards,
---           Word of the Day, the daily reward gift and the Winner's Showcase, benches).
---   Middle: the river, crossed by the big arched bridge (and a smaller one in the west).
---   North:  the MATCH GROVE: picnic tables where you queue for 1v1, 2v2 and Free For All (an Easy and a
---           Hard table for each), with lanterns that show each queue's status.
---   West:   the campsite (tent, campfire), the second bridge, a round hut and the waterfall.
---   East:   the dock and a lookout tower.
+--   Middle: the hub: the spawn and the central plaza (fountain, Daily Puzzle and Practice booths),
+--           with the leaderboards, Word of the Day and the daily reward gift by the spawn.
+--   East:   the 1V1 avenue: 6 Easy tables on one side and 6 Hard tables on the other.
+--   West:   the 2V2 avenue (3 Easy, 3 Hard), and the FREE FOR ALL corner by the river (2 Easy, 2 Hard).
+--   Beyond: the river and its flat wooden bridges, the campsite, a round hut, the waterfall and the dock.
 --
 -- Everything is smooth anchored parts (no terrain): flat grass, a part-built river, low-poly mountains.
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Lighting = game:GetService("Lighting")
 
@@ -21,7 +18,7 @@ local Lobby = {}
 
 local SPAWN = CFrame.new(0, 4, 112)
 local PLAZA = Vector3.new(0, 0, 62)
-local GROVE = Vector3.new(0, 0, -84)
+local MEADOW = Vector3.new(0, 0, -84) -- (north of the river: a picnic spot)
 
 local DARK = Color3.fromRGB(35, 30, 55)
 local GOLD = Color3.fromRGB(255, 205, 50)
@@ -40,7 +37,6 @@ local RED = Color3.fromRGB(255, 80, 80)
 local BLUE = Color3.fromRGB(70, 150, 255)
 
 local model = nil
-local winnerSign, winnerStatue, winnerSpot = nil, nil, nil
 local wordLabel, meaningLabel = nil, nil
 local rng = Random.new(2024)
 
@@ -148,16 +144,6 @@ local function board(position, target, width, height, color)
 	part({ Name = "BoardTrim", Size = Vector3.new(width + 1, height + 1, 0.6), CFrame = panel.CFrame * CFrame.new(0, 0, 0.6), Color = color })
 	part({ Name = "BoardRoof", Size = Vector3.new(width + 3, 0.8, 2.4), CFrame = cf * CFrame.new(0, height + 4.9, 0.2), Color = WOOD, Material = Enum.Material.Wood })
 	return panel
-end
-
--- A lantern on a post
-local function lantern(position, height)
-	height = height or 9
-	part({ Name = "LanternPost", Size = Vector3.new(0.8, height, 0.8), Position = position + Vector3.new(0, height / 2, 0), Color = WOOD_DARK, Material = Enum.Material.Wood })
-	part({ Name = "LanternCap", Size = Vector3.new(2.2, 0.5, 2.2), Position = position + Vector3.new(0, height + 1.7, 0), Color = DARK })
-	local glow = part({ Name = "Lantern", Size = Vector3.new(1.6, 1.8, 1.6), Position = position + Vector3.new(0, height + 0.6, 0), Color = Color3.fromRGB(255, 220, 140), Material = Enum.Material.Neon })
-	light(glow, Color3.fromRGB(255, 210, 150), 18, 1.4)
-	return glow
 end
 
 -- Trees: a low-poly pine (stacked turned blocks) or a round leafy tree
@@ -357,8 +343,9 @@ local function buildGround()
 end
 
 -- ===== Bridges =====
--- An arched wooden bridge across the river at x. Walkable planks, railings, supports and lanterns.
-local function bridge(x, width, rise)
+-- A flat wooden bridge across the river at x: planks, railings and supports.
+local function bridge(x, width)
+	local rise = 0
 	local z = riverZ(x)
 	local slope = riverSlope(x)
 	local length = riverWidth(x) + 14
@@ -396,11 +383,6 @@ local function bridge(x, width, rise)
 			end
 			last = foot
 		end
-		-- lanterns on both ends
-		for _, endAlong in { -length / 2, length / 2 } do
-			local spot = (base * CFrame.new(sideX * 1.15, 0, endAlong)).Position
-			lantern(spot, 5)
-		end
 	end
 	-- supports down into the water
 	for _, t in { 0.22, 0.5, 0.78 } do
@@ -419,13 +401,17 @@ local function bridge(x, width, rise)
 end
 
 -- ===== Matchmaking tables =====
-local stations = {} -- { Mode, Difficulty, Lantern, Light, Status, Title }
+-- Every table has its own queue: press X / E / tap at a table to sit down, again to get up.
+local stations = {} -- { Mode, Difficulty, Id, Light, Trim, Status }
 local STATUS_COLORS = { Open = GREEN, Filling = ORANGE, Starting = RED }
+local TITLES = { Duel = "1V1", Teams = "2V2", FFA = "FREE FOR ALL" }
 
-local function station(mode, difficulty, center, hooks)
+-- a table at center; its sign stands on the side facing `target` (the path)
+local function station(mode, difficulty, center, target, hooks)
+	local id = #stations + 1
 	local accent = difficulty == "Easy" and GREEN or RED
-	local title = ({ Duel = "1V1", Teams = "2V2", FFA = "FREE FOR ALL" })[mode]
-	local facing = CFrame.lookAt(center, Vector3.new(GROVE.X, 0, GROVE.Z + 30)) -- (the sign side faces the grove path)
+	local title = TITLES[mode]
+	local facing = CFrame.lookAt(center, Vector3.new(target.X, 0, target.Z))
 
 	if mode == "FFA" then
 		-- a big round table with eight chairs
@@ -434,15 +420,16 @@ local function station(mode, difficulty, center, hooks)
 		part({ Name = "TableLeg", Size = Vector3.new(2, 2.6, 2), Position = center + Vector3.new(0, 1.3, 0), Color = WOOD_DARK, Material = Enum.Material.Wood })
 		local colors = { RED, ORANGE, GOLD, GREEN, BLUE, Color3.fromRGB(170, 110, 255), Color3.fromRGB(255, 120, 170), WHITE }
 		for i = 1, 8 do
-			local a = (i - 1) / 8 * math.pi * 2
+			local a = (i - 0.5) / 8 * math.pi * 2
 			chair(center + Vector3.new(math.cos(a) * 8, 0, math.sin(a) * 8), center, colors[i])
 		end
 	else
 		-- a wooden picnic table
-		part({ Name = "TableTop", Size = Vector3.new(6, 0.8, mode == "Teams" and 9 or 6), CFrame = facing * CFrame.new(0, 3, 0), Color = WOOD, Material = Enum.Material.Wood })
-		part({ Name = "TableCloth", Size = Vector3.new(2, 0.2, mode == "Teams" and 9.2 or 6.2), CFrame = facing * CFrame.new(0, 3.45, 0), Color = accent })
+		local long = mode == "Teams" and 9 or 6
+		part({ Name = "TableTop", Size = Vector3.new(6, 0.8, long), CFrame = facing * CFrame.new(0, 3, 0), Color = WOOD, Material = Enum.Material.Wood })
+		part({ Name = "TableCloth", Size = Vector3.new(2, 0.2, long + 0.2), CFrame = facing * CFrame.new(0, 3.45, 0), Color = accent })
 		for _, sz in { -1, 1 } do
-			part({ Name = "TableLeg", Size = Vector3.new(5, 2.6, 0.8), CFrame = facing * CFrame.new(0, 1.3, sz * (mode == "Teams" and 3.4 or 2)), Color = WOOD_DARK, Material = Enum.Material.Wood })
+			part({ Name = "TableLeg", Size = Vector3.new(5, 2.6, 0.8), CFrame = facing * CFrame.new(0, 1.3, sz * (long / 2 - 1)), Color = WOOD_DARK, Material = Enum.Material.Wood })
 		end
 		if mode == "Duel" then
 			-- two chairs facing each other
@@ -457,38 +444,32 @@ local function station(mode, difficulty, center, hooks)
 		end
 	end
 
-	-- a post with a hanging lantern over the table (its color shows the queue status) and a sign
-	local postSpot = (facing * CFrame.new(0, 0, mode == "FFA" and -8.5 or -7)).Position
-	part({ Name = "LampPost", Size = Vector3.new(1, 13, 1), Position = postSpot + Vector3.new(0, 6.5, 0), Color = WOOD_DARK, Material = Enum.Material.Wood })
-	local armEnd = Vector3.new(center.X, 12.5, center.Z)
-	beam(postSpot + Vector3.new(0, 12.5, 0), armEnd, 0.6, WOOD_DARK)
-	beam(armEnd, armEnd - Vector3.new(0, 2.2, 0), 0.15, DARK, Enum.Material.Metal)
-	local lamp = part({ Name = "StatusLantern", Size = Vector3.new(2, 2.2, 2), Position = armEnd - Vector3.new(0, 3.3, 0), Color = GREEN, Material = Enum.Material.Neon })
-	part({ Name = "LanternCap", Size = Vector3.new(2.6, 0.5, 2.6), Position = armEnd - Vector3.new(0, 2.1, 0), Color = DARK })
-	local glow = light(lamp, GREEN, 20, 1.6)
-
-	local signCf = CFrame.lookAt(postSpot + Vector3.new(0, 8, 0), postSpot + Vector3.new(0, 8, 0) + (facing.LookVector * -1)) -- faces away from the table
-	signCf = CFrame.lookAt(signCf.Position, signCf.Position - facing.LookVector) * CFrame.new(0, 0, -0.7)
-	local sign = part({ Name = "StationSign", Size = Vector3.new(9, 5, 0.5), CFrame = signCf, Color = DARK })
-	part({ Name = "SignTrim", Size = Vector3.new(9.6, 5.6, 0.3), CFrame = signCf * CFrame.new(0, 0, 0.3), Color = accent })
+	-- a wooden sign post on the path side: mode, difficulty and the live queue status.
+	-- The colored bar on top and the frame show the status: green open, orange filling, red starting.
+	local ahead = ({ Duel = 6.5, Teams = 7.5, FFA = 10 })[mode]
+	local postSpot = (facing * CFrame.new(0, 0, -ahead)).Position
+	part({ Name = "SignPost", Size = Vector3.new(0.8, 6, 0.8), Position = postSpot + Vector3.new(0, 3, 0), Color = WOOD_DARK, Material = Enum.Material.Wood })
+	local signCf = CFrame.lookAt(postSpot + Vector3.new(0, 7.6, 0), postSpot + Vector3.new(0, 7.6, 0) + facing.LookVector) * CFrame.new(0, 0, -0.5)
+	local sign = part({ Name = "StationSign", Size = Vector3.new(8, 4.4, 0.4), CFrame = signCf, Color = DARK })
+	local trim = part({ Name = "SignTrim", Size = Vector3.new(8.6, 5, 0.3), CFrame = signCf * CFrame.new(0, 0, 0.3), Color = GREEN })
+	local bar = part({ Name = "StatusLight", Size = Vector3.new(8.6, 0.6, 0.6), CFrame = signCf * CFrame.new(0, 2.8, 0.1), Color = GREEN, Material = Enum.Material.Neon })
 	local gui = surface(sign, Enum.NormalId.Front, 40)
-	local titleLabel = label(gui, { Size = UDim2.new(1, 0, 0.42, 0), Position = UDim2.fromScale(0, 0.04), Text = title, TextColor3 = GOLD })
-	label(gui, { Size = UDim2.new(1, 0, 0.2, 0), Position = UDim2.fromScale(0, 0.46), Text = string.upper(difficulty), TextColor3 = accent })
+	label(gui, { Size = UDim2.new(1, 0, 0.4, 0), Position = UDim2.fromScale(0, 0.04), Text = title, TextColor3 = GOLD })
+	label(gui, { Size = UDim2.new(1, 0, 0.2, 0), Position = UDim2.fromScale(0, 0.45), Text = string.upper(difficulty), TextColor3 = accent })
 	local status = label(gui, { Size = UDim2.new(0.94, 0, 0.26, 0), Position = UDim2.fromScale(0.03, 0.7), Text = "" })
 
 	-- the prompt (on an invisible spot over the table, so it shows from every side)
 	local anchor = part({ Name = "QueueSpot", Size = Vector3.new(1, 1, 1), Position = center + Vector3.new(0, 4.5, 0), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
 	prompt(anchor, "Join / leave queue", title .. " · " .. difficulty, function(player)
-		hooks.Table(player, mode, difficulty)
-	end, 14)
-	billboard(anchor, title .. " · " .. string.upper(difficulty), accent, Vector3.new(0, 10, 0))
+		hooks.Table(player, mode, difficulty, id)
+	end, mode == "FFA" and 11 or 8)
 
-	table.insert(stations, { Mode = mode, Difficulty = difficulty, Lantern = lamp, Light = glow, Status = status, Title = titleLabel })
+	table.insert(stations, { Mode = mode, Difficulty = difficulty, Id = id, Light = bar, Trim = trim, Status = status })
 end
 
 local function updateStations(hooks)
 	for _, s in stations do
-		local info = hooks.QueueStatus and hooks.QueueStatus(s.Mode, s.Difficulty)
+		local info = hooks.QueueStatus and hooks.QueueStatus(s.Mode, s.Difficulty, s.Id)
 		if info then
 			local state, text
 			if info.Starting then
@@ -498,32 +479,114 @@ local function updateStations(hooks)
 			elseif info.Count > 0 then
 				state, text = "Filling", info.Count .. "/" .. info.Needed .. " · need " .. (info.Needed - info.Count) .. " more!"
 			else
-				state, text = "Open", s.Mode == "Duel" and "Waiting for players" or ("Open · 0/" .. info.Needed)
+				state, text = "Open", "Open · 0/" .. info.Needed
 			end
 			s.Status.Text = text
-			s.Lantern.Color = STATUS_COLORS[state]
 			s.Light.Color = STATUS_COLORS[state]
+			s.Trim.Color = STATUS_COLORS[state]
 		end
 	end
 end
 
+-- a big wooden sign naming an area
+local function areaSign(position, target, title, subtitle)
+	local panel = board(position, target, 20, 7, GOLD)
+	local gui = surface(panel, Enum.NormalId.Front, 24)
+	label(gui, { Size = UDim2.new(1, 0, 0.6, 0), Position = UDim2.fromScale(0, 0.04), Text = title, TextColor3 = GOLD })
+	label(gui, { Size = UDim2.new(1, 0, 0.3, 0), Position = UDim2.fromScale(0, 0.66), Text = subtitle })
+end
+
+-- ===== The fountain =====
+-- A white stone fountain with three tiers of water, a gold top and flowers around it.
+local STONE = Color3.fromRGB(232, 228, 218)
+local STONE_DARK = Color3.fromRGB(200, 194, 182)
+local FOUNTAIN_WATER = Color3.fromRGB(85, 190, 255)
+local function disc(name, center, y, diameter, height, color, extra)
+	local props = { Name = name, Shape = Enum.PartType.Cylinder, Size = Vector3.new(height, diameter, diameter), CFrame = CFrame.new(center + Vector3.new(0, y, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = color }
+	for key, value in extra or {} do
+		props[key] = value
+	end
+	return part(props)
+end
+local function waterDrops(parent, direction, speed, rate)
+	local e = Instance.new("ParticleEmitter")
+	e.Color = ColorSequence.new(Color3.fromRGB(190, 235, 255))
+	e.Size = NumberSequence.new(0.5, 0.25)
+	e.Transparency = NumberSequence.new(0.15, 1)
+	e.Lifetime = NumberRange.new(0.5, 0.8)
+	e.Rate = rate
+	e.Speed = NumberRange.new(speed, speed * 1.3)
+	e.SpreadAngle = Vector2.new(10, 10)
+	e.Acceleration = Vector3.new(0, -30, 0)
+	e.EmissionDirection = direction
+	e.Parent = parent
+end
+local function fountain(center)
+	-- a lighter stone ring in the plaza floor
+	disc("PlazaInlay", center, 0.6, 30, 0.2, STONE_DARK)
+	-- the big basin, filled to the brim
+	disc("FountainBasin", center, 1.6, 20, 2, STONE)
+	disc("FountainRim", center, 2.85, 21, 0.5, WHITE)
+	disc("FountainWater", center, 3, 18.6, 0.3, FOUNTAIN_WATER, { Transparency = 0.1, Reflectance = 0.1, CanCollide = false })
+	disc("FountainShine", center, 3.08, 12, 0.2, Color3.fromRGB(150, 220, 255), { Transparency = 0.3, CanCollide = false })
+	-- middle tier
+	disc("FountainPillar", center, 5, 3.2, 4, STONE_DARK)
+	disc("FountainBowlBase", center, 6.8, 6, 0.8, STONE)
+	disc("FountainBowl", center, 7.5, 10, 0.9, WHITE)
+	disc("FountainWater", center, 7.9, 9, 0.2, FOUNTAIN_WATER, { Transparency = 0.1, CanCollide = false })
+	-- top tier
+	disc("FountainPillar", center, 9.4, 1.8, 2.6, STONE_DARK)
+	disc("FountainTopBowl", center, 10.9, 5, 0.7, WHITE)
+	disc("FountainWater", center, 11.2, 4.2, 0.2, FOUNTAIN_WATER, { Transparency = 0.1, CanCollide = false })
+	local top = part({ Name = "FountainTop", Shape = Enum.PartType.Ball, Size = Vector3.one * 1.6, Position = center + Vector3.new(0, 12.2, 0), Color = GOLD, Material = Enum.Material.Neon })
+	-- water shooting up from the top, and spilling over the edges of both bowls
+	waterDrops(top, Enum.NormalId.Top, 10, 50)
+	for i = 1, 8 do
+		local a = i / 8 * math.pi * 2
+		local spill = part({ Name = "Spill", Size = Vector3.one * 0.5, Position = center + Vector3.new(math.cos(a) * 4.9, 7.8, math.sin(a) * 4.9), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
+		waterDrops(spill, Enum.NormalId.Bottom, 1, 14)
+		local small = part({ Name = "Spill", Size = Vector3.one * 0.4, Position = center + Vector3.new(math.cos(a) * 2.4, 11.1, math.sin(a) * 2.4), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
+		waterDrops(small, Enum.NormalId.Bottom, 1, 8)
+	end
+	-- flowers around the basin
+	for i = 1, 12 do
+		local a = (i + 0.5) / 12 * math.pi * 2
+		local spot = center + Vector3.new(math.cos(a) * 11.6, 0.9, math.sin(a) * 11.6)
+		part({ Name = "FountainBush", Shape = Enum.PartType.Ball, Size = Vector3.new(1.8, 1.4, 1.8), Position = spot, Color = LEAF, CanCollide = false })
+		part({ Name = "FountainFlower", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.8, Position = spot + Vector3.new(0, 0.6, 0), Color = FLOWER_COLORS[i % #FLOWER_COLORS + 1], CanCollide = false })
+	end
+	billboard(top, "MIDDLE WORD", GOLD, Vector3.new(0, 6, 0))
+end
+
 -- ===== Other places =====
--- A market-style stall (Daily Puzzle / Practice) with a striped canopy
-local function stall(position, target, title, color, onUse)
+-- A market-style booth (Daily Puzzle / Practice) with a striped canopy and one window per difficulty:
+-- step up to a window and press X / E / tap to start that game straight away.
+local DIFF_COLORS = { Easy = GREEN, Normal = GOLD, Hard = RED }
+local function stall(position, target, title, color, difficulties, onUse)
 	local cf = CFrame.lookAt(position, Vector3.new(target.X, 0, target.Z))
-	local counter = part({ Name = "StallCounter", Size = Vector3.new(10, 3.4, 3), CFrame = cf * CFrame.new(0, 1.7, 0), Color = WOOD, Material = Enum.Material.Wood })
-	part({ Name = "StallTop", Size = Vector3.new(10.6, 0.5, 3.6), CFrame = cf * CFrame.new(0, 3.65, 0), Color = WOOD_LIGHT, Material = Enum.Material.Wood })
-	for _, sx in { -4.6, 4.6 } do
+	local width = #difficulties * 4.6 + 1.6
+	part({ Name = "StallCounter", Size = Vector3.new(width, 3.4, 3), CFrame = cf * CFrame.new(0, 1.7, 0), Color = WOOD, Material = Enum.Material.Wood })
+	part({ Name = "StallTop", Size = Vector3.new(width + 0.6, 0.5, 3.6), CFrame = cf * CFrame.new(0, 3.65, 0), Color = WOOD_LIGHT, Material = Enum.Material.Wood })
+	for _, sx in { -width / 2 + 0.4, width / 2 - 0.4 } do
 		part({ Name = "StallPost", Size = Vector3.new(0.8, 9, 0.8), CFrame = cf * CFrame.new(sx, 4.5, 2.5), Color = WOOD_DARK, Material = Enum.Material.Wood })
 	end
-	for i = 0, 4 do
-		part({ Name = "Canopy", Size = Vector3.new(2.4, 0.5, 6), CFrame = cf * CFrame.new(-4.8 + i * 2.4, 9.2, 0.6) * CFrame.Angles(math.rad(-14), 0, 0), Color = i % 2 == 0 and color or WHITE })
+	local stripes = math.ceil(width / 2.4)
+	for i = 0, stripes - 1 do
+		part({ Name = "Canopy", Size = Vector3.new(width / stripes, 0.5, 6), CFrame = cf * CFrame.new(-width / 2 + (i + 0.5) * width / stripes, 9.2, 0.6) * CFrame.Angles(math.rad(-14), 0, 0), Color = i % 2 == 0 and color or WHITE })
 	end
-	local sign = part({ Name = "StallSign", Size = Vector3.new(9, 2.6, 0.4), CFrame = cf * CFrame.new(0, 11.2, 2.6), Color = DARK })
+	local sign = part({ Name = "StallSign", Size = Vector3.new(width - 1, 2.6, 0.4), CFrame = cf * CFrame.new(0, 11.2, 2.6), Color = DARK })
 	local gui = surface(sign, Enum.NormalId.Front, 40)
 	label(gui, { Size = UDim2.fromScale(0.96, 0.9), Position = UDim2.fromScale(0.02, 0.05), Text = title, TextColor3 = color })
-	prompt(counter, "Choose difficulty", title, onUse, 12)
-	return counter
+	for i, difficulty in difficulties do
+		local x = (i - (#difficulties + 1) / 2) * 4.6
+		local plate = part({ Name = "WindowSign", Size = Vector3.new(4, 1.4, 0.2), CFrame = cf * CFrame.new(x, 2.2, -1.6), Color = DIFF_COLORS[difficulty] })
+		local plateGui = surface(plate, Enum.NormalId.Front, 40)
+		label(plateGui, { Size = UDim2.fromScale(0.96, 0.9), Position = UDim2.fromScale(0.02, 0.05), Text = string.upper(difficulty), TextColor3 = WHITE })
+		local spot = part({ Name = "Window", Size = Vector3.new(1, 1, 1), CFrame = cf * CFrame.new(x, 4.5, -2), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
+		prompt(spot, "Play", title .. " · " .. difficulty, function(player)
+			onUse(player, difficulty)
+		end, 6)
+	end
 end
 
 -- A round hut with a stepped roof (like a yurt)
@@ -636,42 +699,6 @@ function Lobby.SendToLobby(player)
 	end
 end
 
-function Lobby.SetWinner(info)
-	local winner = info.Winners[1]
-	if not winner or not winnerSign then
-		return
-	end
-	local names = {}
-	for _, w in info.Winners do
-		table.insert(names, w.Name)
-	end
-	winnerSign.Text = table.concat(names, " & ") .. "\nwon " .. info.Mode .. " in " .. winner.Guesses .. " guesses!"
-	if winnerStatue then
-		winnerStatue:Destroy()
-		winnerStatue = nil
-	end
-	local ok, statue = pcall(function()
-		return Players:CreateHumanoidModelFromUserId(winner.UserId)
-	end)
-	if ok and statue then
-		for _, p in statue:GetDescendants() do
-			if p:IsA("BasePart") then
-				p.Anchored = true
-				p.CanCollide = false
-			end
-		end
-		local humanoid = statue:FindFirstChildOfClass("Humanoid")
-		if humanoid then
-			humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
-		end
-		statue.Name = "WinnerStatue"
-		statue.Parent = model
-		local _, size = statue:GetBoundingBox()
-		statue:PivotTo(winnerSpot * CFrame.new(0, size.Y / 2, 0))
-		winnerStatue = statue
-	end
-end
-
 function Lobby.Build(hooks)
 	model = Instance.new("Model")
 	model.Name = "Lobby"
@@ -688,17 +715,19 @@ function Lobby.Build(hooks)
 	buildGround()
 
 	-- ===== Bridges and paths =====
-	local mainSouth, mainNorth = bridge(0, 10, 3.5)
-	local westSouth, westNorth = bridge(-100, 7, 2.5)
+	local mainSouth, mainNorth = bridge(0, 10)
+	local westSouth, westNorth = bridge(-100, 7)
 	path({ Vector3.new(0, 0, 118), Vector3.new(0, 0, 86) }, 10) -- spawn to the plaza
 	path({ Vector3.new(0, 0, 38), Vector3.new(mainSouth.X, 0, mainSouth.Z + 6), mainSouth }, 9) -- plaza to the big bridge
-	path({ mainNorth, Vector3.new(mainNorth.X, 0, mainNorth.Z - 10), Vector3.new(0, 0, -50), GROVE }, 9) -- bridge to the grove
-	path({ Vector3.new(-28, 0, -100), Vector3.new(-40, 0, -72), Vector3.new(-22, 0, -50), Vector3.new(0, 0, -50), Vector3.new(22, 0, -50), Vector3.new(40, 0, -72), Vector3.new(28, 0, -100), Vector3.new(0, 0, -112), Vector3.new(-28, 0, -100) }, 7) -- loop around the grove
-	path({ Vector3.new(-24, 0, 62), Vector3.new(-60, 0, 58), Vector3.new(-95, 0, 40), Vector3.new(westSouth.X, 0, westSouth.Z + 8), westSouth }, 7) -- west: plaza, campsite, small bridge
+	path({ mainNorth, Vector3.new(mainNorth.X, 0, mainNorth.Z - 10), MEADOW }, 8) -- bridge to the picnic meadow
+	path({ Vector3.new(24, 0, 72), Vector3.new(124, 0, 72) }, 7) -- the 1V1 avenue
+	path({ Vector3.new(124, 0, 72), Vector3.new(126, 0, 46), Vector3.new(92, 0, 30) }, 6) -- on to the dock
+	path({ Vector3.new(-24, 0, 72), Vector3.new(-84, 0, 72) }, 7) -- the 2V2 avenue
+	path({ Vector3.new(-84, 0, 72), Vector3.new(-98, 0, 46), Vector3.new(westSouth.X, 0, westSouth.Z + 8), westSouth }, 6) -- west: the small bridge
+	path({ Vector3.new(-84, 0, 72), Vector3.new(-112, 0, 92) }, 6) -- to the campsite
 	path({ westNorth, Vector3.new(westNorth.X - 6, 0, westNorth.Z - 20), Vector3.new(-118, 0, -76) }, 6) -- to the hut
-	path({ Vector3.new(-95, 0, 40), Vector3.new(-130, 0, 8) }, 6) -- to the waterfall view
-	path({ Vector3.new(24, 0, 62), Vector3.new(60, 0, 48), Vector3.new(85, 0, 30) }, 7) -- east: plaza to the dock
-	path({ Vector3.new(40, 0, -72), Vector3.new(72, 0, -95) }, 7) -- grove to the lookout tower
+	path({ Vector3.new(-98, 0, 46), Vector3.new(-130, 0, 8) }, 6) -- to the waterfall view
+	path({ Vector3.new(-18, 0, 44), Vector3.new(-48, 0, 34), Vector3.new(-48, 0, -18) }, 6) -- the Free For All corner
 
 	-- ===== Spawn and central plaza =====
 	local spawn = Instance.new("SpawnLocation")
@@ -721,29 +750,14 @@ function Lobby.Build(hooks)
 	-- plaza: a round stone floor with a fountain in the middle
 	part({ Name = "Plaza", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.6, 50, 50), CFrame = CFrame.new(PLAZA + Vector3.new(0, 0.3, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(215, 205, 190) })
 	part({ Name = "PlazaRim", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.5, 53, 53), CFrame = CFrame.new(PLAZA + Vector3.new(0, 0.25, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(165, 150, 135) })
-	part({ Name = "FountainBasin", Shape = Enum.PartType.Cylinder, Size = Vector3.new(2.2, 15, 15), CFrame = CFrame.new(PLAZA + Vector3.new(0, 1.4, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = ROCK[2] })
-	part({ Name = "FountainWater", Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.4, 13, 13), CFrame = CFrame.new(PLAZA + Vector3.new(0, 2.4, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = Color3.fromRGB(80, 180, 255), Transparency = 0.2 })
-	part({ Name = "FountainPillar", Shape = Enum.PartType.Cylinder, Size = Vector3.new(5, 2.4, 2.4), CFrame = CFrame.new(PLAZA + Vector3.new(0, 4.5, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = ROCK[1] })
-	local bowl = part({ Name = "FountainBowl", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 6, 6), CFrame = CFrame.new(PLAZA + Vector3.new(0, 7.3, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = ROCK[2] })
-	local spray = Instance.new("ParticleEmitter")
-	spray.Color = ColorSequence.new(Color3.fromRGB(170, 225, 255))
-	spray.Size = NumberSequence.new(0.6, 0.2)
-	spray.Transparency = NumberSequence.new(0.2, 1)
-	spray.Lifetime = NumberRange.new(0.9, 1.2)
-	spray.Rate = 60
-	spray.Speed = NumberRange.new(9, 12)
-	spray.SpreadAngle = Vector2.new(18, 18)
-	spray.Acceleration = Vector3.new(0, -28, 0)
-	spray.EmissionDirection = Enum.NormalId.Top
-	spray.Parent = bowl
-	billboard(bowl, "MIDDLE WORD", GOLD, Vector3.new(0, 8, 0))
+	fountain(PLAZA)
 
-	-- Daily Puzzle and Practice stalls on the plaza
-	stall(PLAZA + Vector3.new(-15, 0, -14), PLAZA, "DAILY PUZZLE", GOLD, function(player)
-		hooks.OpenPlay(player, "Daily")
+	-- Daily Puzzle and Practice booths on the plaza: each window starts that game right away
+	stall(PLAZA + Vector3.new(-15, 0, -14), PLAZA, "DAILY PUZZLE", GOLD, { "Easy", "Hard" }, function(player, difficulty)
+		hooks.Play(player, "Daily", difficulty)
 	end)
-	stall(PLAZA + Vector3.new(15, 0, -14), PLAZA, "PRACTICE", Color3.fromRGB(170, 110, 255), function(player)
-		hooks.OpenPlay(player, "Practice")
+	stall(PLAZA + Vector3.new(15, 0, -14), PLAZA, "PRACTICE", Color3.fromRGB(170, 110, 255), { "Easy", "Normal", "Hard" }, function(player, difficulty)
+		hooks.Play(player, "Practice", difficulty)
 	end)
 
 	-- benches around the plaza (off the paths)
@@ -752,21 +766,17 @@ function Lobby.Build(hooks)
 		local spot = PLAZA + Vector3.new(math.cos(a) * 29, 0, math.sin(a) * 29)
 		bench(CFrame.lookAt(spot, PLAZA) * CFrame.Angles(0, math.pi, 0))
 	end
-	for _, deg in { 45, 135, 225, 315 } do
-		local a = math.rad(deg)
-		lantern(PLAZA + Vector3.new(math.cos(a) * 26, 0, math.sin(a) * 26))
-	end
-
-	-- leaderboards (west of the plaza) and the Word of the Day (east)
+	-- leaderboards and the Word of the Day in a row by the spawn, facing the plaza
 	local boardInfo = {
 		Wins = { "MOST WINS", BLUE, "No wins yet: be the first!" },
 		Daily = { "TODAY'S EASY DAILY", GOLD, "Nobody has solved today's Easy Daily yet!" },
 		DailyHard = { "TODAY'S HARD DAILY", RED, "Nobody has solved today's Hard Daily yet!" },
 	}
-	for i, kind in { "Wins", "Daily", "DailyHard" } do
+	local boardX = { Wins = -56, Daily = -30, DailyHard = 30 }
+	for _, kind in { "Wins", "Daily", "DailyHard" } do
 		local info = boardInfo[kind]
-		local spot = PLAZA + Vector3.new(-44, 0, (i - 2) * 26)
-		local panel = board(spot, Vector3.new(PLAZA.X, 0, spot.Z), 22, 20, info[2])
+		local spot = Vector3.new(boardX[kind], 0, 104)
+		local panel = board(spot, Vector3.new(spot.X, 0, 0), 22, 20, info[2])
 		local gui = surface(panel, Enum.NormalId.Front, 20)
 		label(gui, { Size = UDim2.new(1, 0, 0.12, 0), Position = UDim2.fromScale(0, 0.02), Text = info[1], TextColor3 = GOLD })
 		local rows = {}
@@ -776,8 +786,8 @@ function Lobby.Build(hooks)
 		local empty = label(gui, { Size = UDim2.new(0.9, 0, 0.1, 0), Position = UDim2.fromScale(0.05, 0.45), Text = info[3], TextColor3 = Color3.fromRGB(200, 200, 220) })
 		Leaderboards.AddBoard(kind, rows, empty)
 	end
-	local wotdSpot = PLAZA + Vector3.new(44, 0, 0)
-	local wotd = board(wotdSpot, Vector3.new(PLAZA.X, 0, wotdSpot.Z), 26, 16, Color3.fromRGB(170, 110, 255))
+	local wotdSpot = Vector3.new(58, 0, 104)
+	local wotd = board(wotdSpot, Vector3.new(wotdSpot.X, 0, 0), 26, 16, Color3.fromRGB(170, 110, 255))
 	local wotdGui = surface(wotd, Enum.NormalId.Front, 20)
 	label(wotdGui, { Size = UDim2.new(1, 0, 0.15, 0), Position = UDim2.fromScale(0, 0.04), Text = "WORD OF THE DAY", TextColor3 = GOLD })
 	wordLabel = label(wotdGui, { Size = UDim2.new(1, 0, 0.3, 0), Position = UDim2.fromScale(0, 0.24), Text = "" })
@@ -795,8 +805,8 @@ function Lobby.Build(hooks)
 		end
 	end)
 
-	-- daily reward gift and the Winner's Showcase, by the spawn path
-	local giftSpot = Vector3.new(-20, 0, 94)
+	-- the daily reward gift, next to the spawn
+	local giftSpot = Vector3.new(-16, 0, 118)
 	part({ Name = "RewardBase", Size = Vector3.new(10, 1, 10), Position = giftSpot + Vector3.new(0, 0.5, 0), Color = WOOD, Material = Enum.Material.Wood })
 	local gift = part({ Name = "GiftBox", Size = Vector3.new(5, 5, 5), Position = giftSpot + Vector3.new(0, 3.5, 0), Color = RED })
 	part({ Name = "Ribbon", Size = Vector3.new(5.2, 5.2, 1), CFrame = gift.CFrame, Color = GOLD })
@@ -805,20 +815,7 @@ function Lobby.Build(hooks)
 	prompt(gift, "Claim", "Daily Reward", function(player)
 		hooks.ClaimLogin(player)
 	end)
-	local podium = CFrame.new(20, 0, 94)
-	part({ Name = "Podium", Size = Vector3.new(10, 3, 10), CFrame = podium * CFrame.new(0, 1.5, 0), Color = GOLD })
-	part({ Name = "Podium", Size = Vector3.new(7, 2, 7), CFrame = podium * CFrame.new(0, 4, 0), Color = WHITE })
-	winnerSpot = podium * CFrame.new(0, 5, 0) * CFrame.Angles(0, math.pi, 0) -- (the statue faces the spawn)
-	local showcase = part({ Name = "ShowcaseSign", Size = Vector3.new(12, 4, 0.5), CFrame = podium * CFrame.new(0, 2.5, 5.6) * CFrame.Angles(0, math.pi, 0), Color = DARK })
-	local showcaseGui = surface(showcase, Enum.NormalId.Front, 30)
-	label(showcaseGui, { Size = UDim2.new(1, 0, 0.35, 0), Position = UDim2.fromScale(0, 0.03), Text = "WINNER'S SHOWCASE", TextColor3 = GOLD })
-	winnerSign = label(showcaseGui, { Size = UDim2.new(1, 0, 0.55, 0), Position = UDim2.fromScale(0, 0.4), Text = "Win a match to stand here!" })
 
-	-- lanterns along the main path
-	for _, z in { 100, 76 } do
-		lantern(Vector3.new(-7, 0, z))
-		lantern(Vector3.new(7, 0, z))
-	end
 	-- fences along the river bank by the plaza (a gap for the bridge)
 	for _, range in { { -44, -14 }, { 14, 44 } } do
 		local points = {}
@@ -828,49 +825,44 @@ function Lobby.Build(hooks)
 		fence(points)
 	end
 
-	-- ===== The Match Grove =====
-	station("Duel", "Easy", GROVE + Vector3.new(-22, 0, 22), hooks)
-	station("Duel", "Hard", GROVE + Vector3.new(22, 0, 22), hooks)
-	station("Teams", "Easy", GROVE + Vector3.new(-40, 0, -4), hooks)
-	station("Teams", "Hard", GROVE + Vector3.new(40, 0, -4), hooks)
-	station("FFA", "Easy", GROVE + Vector3.new(-16, 0, -24), hooks)
-	station("FFA", "Hard", GROVE + Vector3.new(16, 0, -24), hooks)
-	-- the grove's big sign, and a welcome arch at the end of the bridge path
+	-- ===== Matchmaking tables, right by the plaza =====
+	-- 1V1 avenue (east): 6 Easy tables on the north side, 6 Hard on the south side, signs facing the path
+	for i = 1, 6 do
+		local x = 34 + (i - 1) * 17
+		station("Duel", "Easy", Vector3.new(x, 0, 60), Vector3.new(x, 0, 72), hooks)
+		station("Duel", "Hard", Vector3.new(x, 0, 84), Vector3.new(x, 0, 72), hooks)
+	end
+	areaSign(Vector3.new(136, 0, 72), Vector3.new(0, 0, 72), "1V1", "Green tables: Easy  ·  Red tables: Hard")
+	-- 2V2 avenue (west): 3 Easy tables on the north side, 3 Hard on the south side
+	for i = 1, 3 do
+		local x = -38 - (i - 1) * 18
+		station("Teams", "Easy", Vector3.new(x, 0, 58), Vector3.new(x, 0, 72), hooks)
+		station("Teams", "Hard", Vector3.new(x, 0, 86), Vector3.new(x, 0, 72), hooks)
+	end
+	areaSign(Vector3.new(-94, 0, 88), Vector3.new(-50, 0, 72), "2V2", "Green tables: Easy  ·  Red tables: Hard")
+	-- Free For All corner (north-west, by the river): 2 Easy and 2 Hard round tables
+	for _, x in { -34, -62 } do
+		station("FFA", "Easy", Vector3.new(x, 0, 22), Vector3.new(-48, 0, 22), hooks)
+		station("FFA", "Hard", Vector3.new(x, 0, -6), Vector3.new(-48, 0, -6), hooks)
+	end
+	areaSign(Vector3.new(-48, 0, -24), Vector3.new(-48, 0, 20), "FREE FOR ALL", "Easy: nearer the plaza  ·  Hard: by the river")
+
+	-- the park's big sign across the river, and a picnic spot in the meadow
 	local title = board(Vector3.new(0, 0, -128), Vector3.new(0, 0, 0), 46, 12, GOLD)
 	local titleGui = surface(title, Enum.NormalId.Front, 14)
 	label(titleGui, { Size = UDim2.new(1, 0, 0.6, 0), Position = UDim2.fromScale(0, 0.05), Text = "MIDDLE WORD", TextColor3 = GOLD })
-	label(titleGui, { Size = UDim2.new(1, 0, 0.25, 0), Position = UDim2.fromScale(0, 0.68), Text = "MATCH GROVE: walk up to a table to play!" })
-	for _, sx in { -6, 6 } do
-		part({ Name = "ArchPost", Size = Vector3.new(1.4, 12, 1.4), Position = Vector3.new(sx, 6, -46), Color = WOOD_DARK, Material = Enum.Material.Wood })
-		lantern(Vector3.new(sx * 1.35, 0, -46), 6)
-	end
-	local arch = part({ Name = "ArchSign", Size = Vector3.new(14, 3, 0.8), Position = Vector3.new(0, 12.5, -46), Color = WOOD, Material = Enum.Material.Wood })
-	local archGui = surface(arch, Enum.NormalId.Back, 30)
-	label(archGui, { Size = UDim2.fromScale(0.96, 0.9), Position = UDim2.fromScale(0.02, 0.05), Text = "MATCH GROVE", TextColor3 = GOLD })
-	-- string lights over the grove paths
-	local corners = { Vector3.new(-40, 0, -60), Vector3.new(40, 0, -60), Vector3.new(40, 0, -108), Vector3.new(-40, 0, -108) }
-	for i, c in corners do
-		part({ Name = "LightPole", Size = Vector3.new(0.8, 14, 0.8), Position = c + Vector3.new(0, 7, 0), Color = WOOD_DARK, Material = Enum.Material.Wood })
-		local n = corners[i % #corners + 1]
-		beam(c + Vector3.new(0, 13.5, 0), n + Vector3.new(0, 13.5, 0), 0.12, DARK, Enum.Material.Metal)
-		for k = 1, 7 do
-			local p = c:Lerp(n, k / 8) + Vector3.new(0, 13.2 - math.sin(k / 8 * math.pi) * 2, 0)
-			part({ Name = "StringBulb", Shape = Enum.PartType.Ball, Size = Vector3.one * 0.8, Position = p, Color = FLOWER_COLORS[(k + i) % #FLOWER_COLORS + 1], Material = Enum.Material.Neon, CanCollide = false })
-		end
-	end
-
-	-- ===== West: campsite, hut, waterfall =====
-	local camp = Vector3.new(-104, 0, 58)
-	tent(camp + Vector3.new(-10, 0, -4), Color3.fromRGB(255, 140, 60))
-	tent(camp + Vector3.new(-8, 0, 10), Color3.fromRGB(80, 170, 255))
-	campfire(camp + Vector3.new(4, 0, 4))
-	lantern(camp + Vector3.new(12, 0, -6), 6)
-	-- a picnic table near the camp
-	local picnic = CFrame.new(-72, 0, 78)
+	label(titleGui, { Size = UDim2.new(1, 0, 0.25, 0), Position = UDim2.fromScale(0, 0.68), Text = "MOUNTAIN RIVER PARK" })
+	local picnic = CFrame.new(MEADOW)
 	part({ Name = "PicnicTop", Size = Vector3.new(10, 0.8, 4), CFrame = picnic * CFrame.new(0, 3, 0), Color = WOOD, Material = Enum.Material.Wood })
 	for _, sz in { -3.4, 3.4 } do
 		bench(picnic * CFrame.new(0, 0, sz) * CFrame.Angles(0, sz > 0 and 0 or math.pi, 0), WOOD_LIGHT)
 	end
+
+	-- ===== West: campsite, hut, waterfall =====
+	local camp = Vector3.new(-124, 0, 100)
+	tent(camp + Vector3.new(-10, 0, -4), Color3.fromRGB(255, 140, 60))
+	tent(camp + Vector3.new(-8, 0, 10), Color3.fromRGB(80, 170, 255))
+	campfire(camp + Vector3.new(4, 0, 4))
 	hut(Vector3.new(-124, 0, -86))
 	waterfall(Vector3.new(-166, 0, riverZ(-166)))
 	-- waterfall lookout spot with a bench and a fence
@@ -878,7 +870,7 @@ function Lobby.Build(hooks)
 	bench(CFrame.lookAt(view, Vector3.new(-166, 0, riverZ(-166))) * CFrame.Angles(0, math.pi, 0) * CFrame.new(0, 0, 0))
 	fence({ Vector3.new(-144, 0, -2), Vector3.new(-138, 0, -6), Vector3.new(-130, 0, -8), Vector3.new(-122, 0, -8) })
 
-	-- ===== East: dock and lookout =====
+	-- ===== East: the dock =====
 	local dockZ = riverZ(85) + riverWidth(85) / 2
 	local dockStart, dockEnd = Vector3.new(85, 0, dockZ + 6), Vector3.new(85, 0, dockZ - 10)
 	local dockLength = (dockStart - dockEnd).Magnitude
@@ -892,7 +884,6 @@ function Lobby.Build(hooks)
 			part({ Name = "DockPost", Size = Vector3.new(0.9, 9, 0.9), Position = p + Vector3.new(0, -2.5, 0), Color = WOOD_DARK, Material = Enum.Material.Wood })
 		end
 	end
-	lantern(dockEnd + Vector3.new(3.2, 0.7, 0), 4)
 	bench(CFrame.lookAt(dockEnd + Vector3.new(0, 0.7, 2.5), dockEnd + Vector3.new(0, 0.7, -10)) * CFrame.Angles(0, math.pi, 0))
 	-- a little rowboat tied up by the dock
 	local boat = CFrame.new(dockEnd + Vector3.new(-6.5, -1.2, 2))
@@ -901,25 +892,6 @@ function Lobby.Build(hooks)
 		part({ Name = "BoatSide", Size = Vector3.new(0.4, 1.4, 8), CFrame = boat * CFrame.new(sx, 0.7, 0), Color = WHITE })
 	end
 	part({ Name = "BoatSeat", Size = Vector3.new(3.4, 0.4, 1.2), CFrame = boat * CFrame.new(0, 0.9, 0), Color = WOOD, Material = Enum.Material.Wood })
-	-- lookout tower: a raised deck with stairs up the west side
-	local deck = Vector3.new(112, 11.6, -95)
-	part({ Name = "LookoutDeck", Size = Vector3.new(16, 0.8, 16), Position = deck, Color = WOOD, Material = Enum.Material.Wood })
-	local deckCorners = { Vector3.new(-7.6, 0, -7.6), Vector3.new(7.6, 0, -7.6), Vector3.new(7.6, 0, 7.6), Vector3.new(-7.6, 0, 7.6) }
-	for i, c in deckCorners do
-		part({ Name = "DeckPost", Size = Vector3.new(1, 15, 1), Position = Vector3.new(deck.X + c.X, 7.5, deck.Z + c.Z), Color = WOOD_DARK, Material = Enum.Material.Wood })
-		if i ~= 4 then -- (the open side is where the stairs come up)
-			local n = deckCorners[i % 4 + 1]
-			beam(deck + c + Vector3.new(0, 3, 0), deck + n + Vector3.new(0, 3, 0), 0.5, WOOD)
-		end
-	end
-	for k = 1, 15 do
-		local top = k * 0.8
-		part({ Name = "Stair", Size = Vector3.new(2, top, 6), Position = Vector3.new(deck.X - 8 - (15 - k) * 2 - 1, top / 2, deck.Z), Color = k % 2 == 0 and WOOD or WOOD_LIGHT, Material = Enum.Material.Wood })
-	end
-	local scope = part({ Name = "Telescope", Shape = Enum.PartType.Cylinder, Size = Vector3.new(3, 0.8, 0.8), CFrame = CFrame.new(deck + Vector3.new(0, 4, -4)) * CFrame.Angles(0, math.rad(60), math.rad(20)), Color = DARK, Material = Enum.Material.Metal })
-	part({ Name = "TelescopeStand", Size = Vector3.new(0.5, 3.2, 0.5), Position = deck + Vector3.new(0, 2, -4), Color = DARK, Material = Enum.Material.Metal })
-	billboard(scope, "LOOKOUT", GOLD, Vector3.new(0, 5, 0))
-
 	-- ===== Nature: rocks on the banks, trees, bushes, flowers =====
 	local bridgeXs = { 0, -100, 85 }
 	for x = -150, 190, 9 do
@@ -937,10 +909,18 @@ function Lobby.Build(hooks)
 	end
 	-- places trees must keep away from (x, z, radius)
 	local keepClear = {
-		{ PLAZA.X, PLAZA.Z, 52 }, { 0, 112, 14 }, { -20, 94, 9 }, { 20, 94, 9 },
-		{ GROVE.X, GROVE.Z, 60 }, { 0, -128, 26 }, { -104, 58, 22 }, { -72, 78, 10 },
-		{ -124, -86, 16 }, { -166, riverZ(-166), 24 }, { -134, 4, 10 }, { 85, 18, 14 }, { 98, -95, 24 },
+		{ PLAZA.X, PLAZA.Z, 34 }, { 0, 112, 14 }, { -16, 118, 8 },
+		{ -56, 104, 13 }, { -30, 104, 13 }, { 30, 104, 13 }, { 58, 104, 15 },
+		{ -48, 8, 32 }, { -94, 88, 11 }, { 136, 72, 11 }, { -48, -24, 11 },
+		{ MEADOW.X, MEADOW.Z, 12 }, { 0, -128, 26 }, { -124, 100, 22 },
+		{ -124, -86, 16 }, { -166, riverZ(-166), 24 }, { -134, 4, 10 }, { 85, 18, 14 },
 	}
+	for i = 1, 6 do
+		table.insert(keepClear, { 34 + (i - 1) * 17, 72, 20 })
+	end
+	for i = 1, 3 do
+		table.insert(keepClear, { -38 - (i - 1) * 18, 72, 22 })
+	end
 	local placed = {}
 	local function clear(x, z, radius)
 		if math.abs(x) > 150 or math.abs(z) > 145 then
@@ -1006,7 +986,7 @@ function Lobby.Build(hooks)
 	model.Parent = workspace
 	Leaderboards.Start()
 
-	-- keep the matchmaking tables' signs and lanterns up to date
+	-- keep the matchmaking tables' signs up to date
 	task.spawn(function()
 		while true do
 			pcall(updateStations, hooks)

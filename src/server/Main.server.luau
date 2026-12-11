@@ -191,27 +191,26 @@ local function onPlayerAdded(player)
 end
 
 Lobby.Build({
-	-- stepping up to a mode pad opens the PLAY menu at that mode, so you can pick a difficulty
-	OpenPlay = function(player, mode)
-		if Match.Of(player) then
-			toast(player, "Finish your current round first!", "error")
-			return
+	-- the Daily Puzzle and Practice booths: each window starts that game straight away
+	Play = function(player, mode, difficulty)
+		local result = (mode == "Daily" and startDaily or startPractice)(player, difficulty)
+		if not result.Ok then
+			toast(player, result.Error or "Couldn't start.", "error")
 		end
-		Remotes.OpenPlay:FireClient(player, mode)
 	end,
 	ClaimLogin = claimLogin,
 	-- the matchmaking tables: press once to join that queue, again to leave it
-	Table = function(player, mode, difficulty)
+	Table = function(player, mode, difficulty, tableId)
 		if Match.Of(player) then
 			toast(player, "Finish your current round first!", "error")
 			return
 		end
-		if Matchmaking.QueuedIn(player) == mode .. ":" .. difficulty then
+		if Matchmaking.QueuedIn(player) == Matchmaking.Key(mode, difficulty, tableId) then
 			Matchmaking.Leave(player)
 			toast(player, "You left the queue.", "info")
 			return
 		end
-		local ok, err = Matchmaking.Join(player, mode, difficulty)
+		local ok, err = Matchmaking.Join(player, mode, difficulty, tableId)
 		if ok then
 			toast(player, "Joined " .. Config.Modes[mode].Name .. " (" .. difficulty .. ")! Waiting for players...", "good")
 		else
@@ -225,7 +224,6 @@ Match.SetHooks({
 	OnWin = Leaderboards.RecordWin,
 	OnDaily = Leaderboards.RecordDaily,
 	OnWinner = function(info)
-		Lobby.SetWinner(info)
 		local winner = info.Winners[1]
 		local names = {}
 		for _, w in info.Winners do

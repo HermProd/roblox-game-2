@@ -2,6 +2,9 @@
 -- so players only get matched with others who picked the same difficulty. When a queue has enough
 -- players, they're sent to a free arena and the match starts. Free For All starts with 8 players, or
 -- with 2+ after a short countdown. A player can only be in one queue, and never while in a match.
+--
+-- Every lobby table has its own queue ("Duel:Easy:3"), so the people sitting at a table play each other.
+-- Queueing from the PLAY menu ("Duel:Easy") puts you at a table where someone is already waiting.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -14,7 +17,7 @@ local Remotes = require(Server.Remotes)
 local Matchmaking = {}
 
 local QUEUE_MODES = { "Duel", "Teams", "FFA" }
-local queues = {} -- ["Duel:Easy"] = { players }
+local queues = {} -- ["Duel:Easy"] (from the menu) or ["Duel:Easy:3"] (lobby table 3) = { players }
 for _, mode in QUEUE_MODES do
 	for _, difficulty in Config.ModeDifficulties[mode] do
 		queues[mode .. ":" .. difficulty] = {}
@@ -25,7 +28,22 @@ local ffaCountdownStarted = {} -- [queue key] = when the Free For All countdown 
 local startedAt = {} -- [queue key] = when its last match started (the lobby tables show "MATCH STARTING!")
 
 local function split(key)
-	return string.match(key, "^(%a+):(%a+)$")
+	return string.match(key, "^(%a+):(%a+)")
+end
+local function isTable(key)
+	return string.match(key, "^%a+:%a+:%d+$") ~= nil
+end
+
+-- the table queue (same mode and difficulty) with the most people waiting that still has room
+local function busiestTable(base)
+	local mode = split(base)
+	local best, bestCount = nil, 0
+	for key, list in queues do
+		if isTable(key) and string.sub(key, 1, #base + 1) == base .. ":" and #list > bestCount and #list < Config.Modes[mode].Players then
+			best, bestCount = key, #list
+		end
+	end
+	return best
 end
 
 local function removeFrom(list, player)
@@ -46,14 +64,25 @@ function Matchmaking.Leave(player)
 	end
 end
 
-function Matchmaking.Join(player, mode, difficulty)
+-- The queue key a player would join (tableId = a lobby table's number, or nil from the menu)
+function Matchmaking.Key(mode, difficulty, tableId)
 	local key = tostring(mode) .. ":" .. tostring(difficulty or "Easy")
-	if not queues[key] then
+	if tableId then
+		key ..= ":" .. math.floor(tonumber(tableId) or 0)
+	end
+	return key
+end
+
+function Matchmaking.Join(player, mode, difficulty, tableId)
+	local base = Matchmaking.Key(mode, difficulty)
+	if not queues[base] then
 		return false, "That mode doesn't exist."
 	end
 	if Match.Of(player) then
 		return false, "Finish your current round first!"
 	end
+	local key = tableId and Matchmaking.Key(mode, difficulty, tableId) or busiestTable(base) or base
+	queues[key] = queues[key] or {}
 	if queuedIn[player] == key then
 		return true
 	end
@@ -119,6 +148,20 @@ local function tick()
 			queuedIn[player] = nil
 		end
 	end
+	-- people who queued from the menu sit down at a table where someone is already waiting
+	for key, list in queues do
+		if not isTable(key) and #list > 0 then
+			for _, player in table.clone(list) do
+				local target = busiestTable(key)
+				if not target then
+					break
+				end
+				removeFrom(list, player)
+				table.insert(queues[target], player)
+				queuedIn[player] = target
+			end
+		end
+	end
 	for key, list in queues do
 		local mode = split(key)
 		local info = Config.Modes[mode]
@@ -163,13 +206,13 @@ local function tick()
 	end
 end
 
--- What the lobby's matchmaking tables show: { Count, Needed, Max, StartsIn, Starting } for a queue key
-function Matchmaking.Status(mode, difficulty)
-	local key = tostring(mode) .. ":" .. tostring(difficulty)
-	local list = queues[key]
-	if not list then
+-- What a lobby table shows: { Count, Needed, Max, StartsIn, Starting }
+function Matchmaking.Status(mode, difficulty, tableId)
+	if not queues[Matchmaking.Key(mode, difficulty)] then
 		return nil
 	end
+	local key = Matchmaking.Key(mode, difficulty, tableId)
+	local list = queues[key] or {}
 	local info = Config.Modes[mode]
 	local startsIn = nil
 	if ffaCountdownStarted[key] then

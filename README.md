@@ -10,7 +10,7 @@ them; it then replaces the word on its side, closing in on the secret word. Fewe
 - **Dictionary**: 111,402 English words (SCOWL), kept on the server only. Answers come from about 11,700 common words.
 - **Modes**: 1v1 Duel (ranked), 2v2 Teams, Free For All (2-8 players), Practice, Daily Puzzle (same for everyone, once a day, with streaks and a share button).
 - **Difficulties**: Practice has Easy/Normal/Hard; the Daily and the online modes have Easy and Hard (separate Daily puzzles, streaks and leaderboards; online players are matched by difficulty). Easy uses only the most common everyday words.
-- **Lobby**: studded baseplate, mode pads, leaderboards (most wins, today's Daily), Word of the Day, daily login gift, winner's showcase, benches.
+- **Lobby** (Mountain River Park): flat grass, a river with flat wooden bridges, mountains, a three-tier fountain in the plaza. Daily Puzzle and Practice booths with a window per difficulty (starts the game straight away). Matchmaking tables right by the plaza, each with its own queue: 1V1 (6 Easy, 6 Hard), 2V2 (3 Easy, 3 Hard), Free For All (2 Easy, 2 Hard). Leaderboards, Word of the Day and the daily login gift by the spawn.
 - **Arena**: booths with each player's name, guess count and progress, a standings screen, a start countdown.
 - **Screens**: coins/level/XP bar, PLAY menu, stats, matchmaking banner, the round screen (word cards, "WORDS AWAY", hot/cold, guess history, players panel, timer, give up), results (placements, coins, XP, rating, confetti).
 - **Hints**: show the next letter of the secret word. Daily Puzzle: 50 coins each (players start with 100). Practice: free. Not in online matches.

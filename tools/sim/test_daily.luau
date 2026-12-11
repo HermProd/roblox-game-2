@@ -108,20 +108,13 @@ local function findPrompt(objectText)
 		if d.ClassName == "ProximityPrompt" and d.ObjectText == objectText then return d end
 	end
 end
-local prompt = findPrompt("PRACTICE")
-assert(prompt, "no prompt on the practice stall")
+local prompt = findPrompt("PRACTICE · Easy")
+assert(prompt, "no Easy window on the practice booth")
 prompt.Triggered:Fire(p1)
 SIM.advance(0.5)
-assert(gui:FindFirstChild("PlayMenu").Visible, "pad didn't open the menu")
-local practiceEasy
-for _, d in gui:GetDescendants() do
-	if d.ClassName == "TextButton" and d.Text == "EASY" then
-		for _, sib in d.Parent:GetChildren() do if sib.ClassName == "TextLabel" and sib.Text == "PRACTICE" then practiceEasy = d end end
-	end
-end
-practiceEasy.Activated:Fire()
-SIM.advance(0.5)
+assert(not gui:FindFirstChild("PlayMenu").Visible, "booth opened the menu instead of starting")
 assert(Match.Of(p1), "practice didn't start")
+print("booth windows:", findPrompt("PRACTICE · Normal") ~= nil, findPrompt("PRACTICE · Hard") ~= nil, findPrompt("DAILY PUZZLE · Easy") ~= nil, findPrompt("DAILY PUZZLE · Hard") ~= nil)
 print("practice via pad ok:", got["MatchStart:Jace"][1].ModeName)
 -- give up practice
 button("GIVE UP").Activated:Fire()
@@ -246,11 +239,29 @@ tablePrompt.Triggered:Fire(p1)
 SIM.advance(1.5)
 print("table leave:", MM.QueuedIn(p1))
 for _, d in lobby:GetDescendants() do
-	if d.Name == "StatusLantern" then lantern = d.Color break end
+	if d.Name == "StatusLight" then lantern = d.Color break end
 end
-print("lantern color is green-ish:", lantern ~= nil)
+print("status light present:", lantern ~= nil)
+local counts = {}
+for _, d in lobby:GetDescendants() do
+	if d.ClassName == "ProximityPrompt" and d.ActionText == "Join / leave queue" then counts[d.ObjectText] = (counts[d.ObjectText] or 0) + 1 end
+end
+print("tables:", counts["1V1 · Easy"], counts["1V1 · Hard"], counts["2V2 · Easy"], counts["2V2 · Hard"], counts["FREE FOR ALL · Easy"], counts["FREE FOR ALL · Hard"])
+for _, name in { "LanternPost", "Lantern", "LookoutDeck", "Podium", "ShowcaseSign" } do
+	assert(not lobby:FindFirstChild(name, true), name .. " should be gone")
+end
+-- someone at a table + someone queueing from the menu: the menu player sits down at that table
+tablePrompt.Triggered:Fire(p1)
+SIM.advance(1.5)
+print("menu joins table", ask(p2, "Queue", "Duel", "Easy").Ok)
+SIM.advance(2.5)
+print("table + menu matched:", Match.Of(p1) ~= nil and Match.Of(p1) == Match.Of(p2))
+ask(p1, "GiveUp") ask(p2, "GiveUp") SIM.advance(4)
+for _, pl in { p1, p2 } do local m = Match.Of(pl) if m and not m.Ended then m:Finish() end end
+SIM.advance(12) -- (results screen, then back to the lobby)
 -- easy vs hard queues don't mix
-print("q", ask(p1, "Queue", "Duel", "Easy").Ok, ask(p2, "Queue", "Duel", "Hard").Ok)
+local qa, qb = ask(p1, "Queue", "Duel", "Easy"), ask(p2, "Queue", "Duel", "Hard")
+print("q", qa.Ok, qb.Ok, qa.Error, qb.Error)
 SIM.advance(3)
 print("mixed difficulties matched (should be false):", Match.Of(p1) ~= nil)
 print("q2", ask(p2, "Queue", "Duel", "Easy").Ok)
