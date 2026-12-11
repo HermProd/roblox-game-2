@@ -68,7 +68,19 @@ local function start(mode, players)
 			teams[player] = i <= #players / 2 and 1 or 2
 		end
 	end
-	Match.new(mode, players, { Arena = Arena.Acquire(), Teams = teams })
+	local arena = Arena.Acquire()
+	local ok, err = pcall(Match.new, mode, players, { Arena = arena, Teams = teams })
+	if not ok then
+		-- something went wrong starting the match: free everyone instead of leaving them stuck
+		warn("[Middle Word] Couldn't start a " .. mode .. " match:", err)
+		arena:Release()
+		for _, player in players do
+			Match.Forget(player)
+			if player.Parent then
+				Remotes.Toast:FireClient(player, "Couldn't start the match. Please queue again!", "error")
+			end
+		end
+	end
 end
 
 local function take(list, count)

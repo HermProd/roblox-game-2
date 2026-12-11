@@ -16,7 +16,7 @@ end
 
 local SIDES = { "Top", "Front", "Back", "Left", "Right" }
 
--- studsPerTile: how many studs wide one bump is (4 = the chunky look).
+-- studsPerTile: how many studs wide one bump is (default: Config.StudSize).
 -- allSides: studs on the sides too (canyon walls), not just the top.
 return function(part: BasePart, studsPerTile: number?, allSides: boolean?)
 	local faces = allSides and SIDES or { "Top" }
@@ -37,8 +37,8 @@ return function(part: BasePart, studsPerTile: number?, allSides: boolean?)
 		texture.Name = "StudTexture"
 		texture.Texture = id
 		texture.Face = Enum.NormalId[face]
-		texture.StudsPerTileU = studsPerTile or 4
-		texture.StudsPerTileV = studsPerTile or 4
+		texture.StudsPerTileU = studsPerTile or Config.StudSize or 4
+		texture.StudsPerTileV = studsPerTile or Config.StudSize or 4
 		texture.Parent = part
 	end
 end

@@ -72,24 +72,24 @@ local function build(index)
 
 	-- studded stage with a raised rim
 	local floor = part(model, { Name = "Floor", Size = Vector3.new(110, 4, 80), CFrame = origin * CFrame.new(0, -2, 0), Color = Color3.fromRGB(90, 170, 255) })
-	applyStuds(floor, 4)
+	applyStuds(floor)
 	for _, side in { -1, 1 } do
 		local wall = part(model, { Name = "Rim", Size = Vector3.new(110, 3, 4), CFrame = origin * CFrame.new(0, 1.5, side * 38), Color = Color3.fromRGB(255, 205, 50) })
-		applyStuds(wall, 4)
+		applyStuds(wall)
 		local sideWall = part(model, { Name = "Rim", Size = Vector3.new(4, 3, 80), CFrame = origin * CFrame.new(side * 53, 1.5, 0), Color = Color3.fromRGB(255, 205, 50) })
-		applyStuds(sideWall, 4)
+		applyStuds(sideWall)
 	end
 	-- a checkered strip down the middle, like a game show
 	for i = -6, 6 do
 		local tile = part(model, { Name = "Tile", Size = Vector3.new(7, 0.2, 7), CFrame = origin * CFrame.new(i * 7, 0.1, 6), Color = i % 2 == 0 and Color3.new(1, 1, 1) or Color3.fromRGB(255, 120, 170) })
-		applyStuds(tile, 4)
+		applyStuds(tile)
 	end
 
 	-- the big standings screen
 	local screenSpot = origin * CFrame.new(0, 0, -30)
 	for _, side in { -1, 1 } do
 		local pillar = part(model, { Name = "ScreenPillar", Size = Vector3.new(4, 24, 4), CFrame = screenSpot * CFrame.new(side * 26, 12, 0), Color = Color3.fromRGB(255, 205, 50) })
-		applyStuds(pillar, 4, true)
+		applyStuds(pillar, nil, true)
 	end
 	local screen = part(model, { Name = "Screen", Size = Vector3.new(48, 20, 1), CFrame = screenSpot * CFrame.new(0, 14, 0), Color = DARK })
 	local screenGui = surface(screen, Enum.NormalId.Back, 20)
@@ -112,9 +112,9 @@ local function build(index)
 		local x = (i - (MAX_BOOTHS + 1) / 2) * 11.5
 		local spot = origin * CFrame.new(x, 0, 18) -- (they face -Z, the screen)
 		local pad = part(model, { Name = "BoothPad", Size = Vector3.new(9, 1.2, 9), CFrame = spot * CFrame.new(0, 0.6, 0), Color = BOOTH_COLORS[i] })
-		applyStuds(pad, 4)
+		applyStuds(pad)
 		local desk = part(model, { Name = "Desk", Size = Vector3.new(7, 3.6, 1.6), CFrame = spot * CFrame.new(0, 3, -4), Color = Color3.fromRGB(245, 245, 250) })
-		applyStuds(desk, 4)
+		applyStuds(desk)
 		local sign = part(model, { Name = "BoothSign", Size = Vector3.new(8, 3.4, 0.4), CFrame = spot * CFrame.new(0, 9.5, -4.4), Color = DARK })
 		local back = surface(sign, Enum.NormalId.Back, 40) -- (the side facing the screen... and the crowd)
 		local front = surface(sign, Enum.NormalId.Front, 40)
@@ -179,11 +179,20 @@ function Arena:Seat(players, teams)
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		if root and humanoid then
+			if humanoid.SeatPart then -- (someone sitting on a bench: get them up first)
+				local weld = humanoid.SeatPart:FindFirstChild("SeatWeld")
+				if weld then
+					weld:Destroy()
+				end
+				humanoid.Sit = false
+			end
 			character:PivotTo(booth.spot * CFrame.new(0, 4.5, 0))
 			humanoid:SetAttribute("NormalSpeed", humanoid.WalkSpeed)
 			humanoid:SetAttribute("NormalJump", humanoid.JumpPower)
 			humanoid.WalkSpeed = 0
 			humanoid.JumpPower = 0
+			humanoid:SetAttribute("NormalJumpHeight", humanoid.JumpHeight)
+			humanoid.JumpHeight = 0
 		end
 	end
 	self:Redraw()
@@ -251,6 +260,7 @@ function Arena:Release()
 		if humanoid then
 			humanoid.WalkSpeed = humanoid:GetAttribute("NormalSpeed") or 16
 			humanoid.JumpPower = humanoid:GetAttribute("NormalJump") or 50
+			humanoid.JumpHeight = humanoid:GetAttribute("NormalJumpHeight") or 7.2
 		end
 	end
 	for i, booth in self.Booths do

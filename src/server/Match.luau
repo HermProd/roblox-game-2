@@ -22,6 +22,15 @@ function Match.SetHooks(newHooks)
 	hooks = newHooks
 end
 
+-- Matchmaking uses this if a match failed to start, so nobody gets stuck "in a round" that doesn't exist
+function Match.Forget(player)
+	local match = active[player]
+	if match then
+		match.Ended = true
+		active[player] = nil
+	end
+end
+
 function Match.Of(player)
 	return active[player]
 end

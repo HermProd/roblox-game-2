@@ -4,6 +4,8 @@ local Config = {
 	SaveKey = "MiddleWord_v1", -- DataStore name (change it to wipe everyone's progress)
 	-- Classic stud texture (the image uploaded for Roll a Rock; works in your other games too)
 	StudTexture = "rbxassetid://104937861276089",
+	-- How wide one stud bump is on floors and blocks (smaller = finer pattern). Was 4, now a third of that.
+	StudSize = 4 / 3,
 
 	-- How far (in dictionary words) each starting word is from the answer
 	Difficulty = {

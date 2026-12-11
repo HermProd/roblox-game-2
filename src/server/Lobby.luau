@@ -16,6 +16,8 @@ local DARK = Color3.fromRGB(35, 30, 55)
 local GOLD = Color3.fromRGB(255, 205, 50)
 local WHITE = Color3.fromRGB(245, 245, 250)
 local SPAWN = CFrame.new(0, 4, 52)
+local MAP_SIZE = 370 -- the lobby floor is MAP_SIZE x MAP_SIZE studs (was 420: about 22% less ground)
+local FLOOR_GREEN = Color3.fromRGB(75, 151, 75) -- one green for the whole floor
 
 local model = nil
 local winnerSign, winnerStatue, winnerSpot = nil, nil, nil
@@ -36,7 +38,7 @@ end
 
 local function studded(parent, props, allSides)
 	local p = part(parent, props)
-	applyStuds(p, 4, allSides)
+	applyStuds(p, nil, allSides)
 	return p
 end
 
@@ -120,7 +122,7 @@ local function bench(cf, color)
 	seat.Color = color
 	seat.TopSurface = Enum.SurfaceType.Smooth
 	seat.Parent = model
-	applyStuds(seat, 4)
+	applyStuds(seat)
 	studded(model, { Name = "BenchBack", Size = Vector3.new(6, 2.4, 0.6), CFrame = cf * CFrame.new(0, 3.2, 1.2), Color = color }, true)
 	for _, side in { -1, 1 } do
 		part(model, { Name = "BenchLeg", Size = Vector3.new(0.6, 1.2, 2), CFrame = cf * CFrame.new(side * 2.6, 0.6, 0), Color = Color3.fromRGB(90, 90, 100) })
@@ -131,9 +133,22 @@ function Lobby.SpawnCFrame()
 	return SPAWN
 end
 
+-- Gets a character out of a bench/chair (a seated character can't be teleported: the seat holds on to it)
+function Lobby.Unseat(character)
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid and humanoid.SeatPart then
+		local weld = humanoid.SeatPart:FindFirstChild("SeatWeld")
+		if weld then
+			weld:Destroy()
+		end
+		humanoid.Sit = false
+	end
+end
+
 function Lobby.SendToLobby(player)
 	local character = player.Character
 	if character then
+		Lobby.Unseat(character)
 		local offset = Vector3.new(math.random(-8, 8), 0, math.random(-4, 4))
 		character:PivotTo(SPAWN + offset)
 	end
@@ -181,8 +196,18 @@ function Lobby.Build(hooks)
 	model.Name = "Lobby"
 	local rng = Random.new(2024)
 
+	-- Remove the grey Baseplate that comes with Studio's Baseplate template. Its top is at the same height
+	-- as the green floor, so the two flickered between grey and green (and it sat under the arenas too).
+	for _, child in workspace:GetChildren() do
+		if child:IsA("BasePart") and child.Name == "Baseplate" then
+			child:Destroy()
+		elseif child:IsA("SpawnLocation") then -- (the template's spawn; the lobby makes its own)
+			child:Destroy()
+		end
+	end
+
 	-- classic studded baseplate
-	studded(model, { Name = "Baseplate", Size = Vector3.new(420, 4, 420), CFrame = CFrame.new(0, -2, 0), Color = Color3.fromRGB(75, 151, 75) })
+	studded(model, { Name = "Baseplate", Size = Vector3.new(MAP_SIZE, 4, MAP_SIZE), CFrame = CFrame.new(0, -2, 0), Color = FLOOR_GREEN })
 	-- a white studded path ring and paths
 	studded(model, { Name = "Path", Size = Vector3.new(12, 0.3, 120), CFrame = CFrame.new(0, 0.15, 40), Color = Color3.fromRGB(220, 220, 225) })
 	studded(model, { Name = "Path", Size = Vector3.new(150, 0.3, 12), CFrame = CFrame.new(0, 0.15, -4), Color = Color3.fromRGB(220, 220, 225) })
@@ -196,7 +221,7 @@ function Lobby.Build(hooks)
 	spawn.Duration = 0
 	spawn.Neutral = true
 	spawn.Parent = model
-	applyStuds(spawn, 4)
+	applyStuds(spawn)
 	local decal = spawn:FindFirstChildOfClass("Decal")
 	if decal then
 		decal:Destroy()
@@ -308,8 +333,9 @@ function Lobby.Build(hooks)
 
 	-- decorations: blocky trees and stacked studded platforms to hop around on
 	for _ = 1, 40 do
-		local x, z = rng:NextNumber(-190, 190), rng:NextNumber(-190, 190)
-		if math.abs(x) > 95 or math.abs(z + 10) > 95 then
+		local edge = MAP_SIZE / 2 - 12
+		local x, z = rng:NextNumber(-edge, edge), rng:NextNumber(-edge, edge)
+		if math.abs(x) > 90 or math.abs(z + 10) > 90 then
 			tree(Vector3.new(x, 0, z), rng)
 		end
 	end
