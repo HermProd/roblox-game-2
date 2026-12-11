@@ -508,33 +508,33 @@ end
 local MESH_BUILDERS = {
 	-- an egg-shaped pod chair (Hover and Orbit chairs)
 	Pod = function(mesh, _, hide)
-		mesh("PodShell", { Tint = 0, Reflectance = 0.15 })
+		mesh("PodShell", { Tint = 0, Reflectance = 0.15, Look = "Body" })
 		mesh("PodCushion", { Tint = 0.5, SkinMaterial = true })
 		hide()
 	end,
 	Hover = function(mesh, add)
-		mesh("HoverRing", { Material = Enum.Material.Neon, Tint = 0.5, Move = function(t)
+		mesh("HoverRing", { Material = Enum.Material.Neon, Tint = 0.5, Look = "Ring", Move = function(t)
 			return CFrame.new(0, -1.15, 0) * CFrame.Angles(0, t * 1.5, 0)
 		end })
 		add({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, 3, 3), At = CFrame.new(0, -1.2, 0) * CFrame.Angles(0, 0, math.pi / 2), Transparency = 0.6 })
 	end,
 	Throne = function(mesh, _, hide)
-		mesh("ThroneBody", { Tint = 0.5, Reflectance = 0.1, SkinMaterial = true })
+		mesh("ThroneBody", { Tint = 0.5, Reflectance = 0.1, SkinMaterial = true, Look = "Body" })
 		mesh("ThroneTrim", { Material = Enum.Material.Foil, Color = GOLD_TRIM, Reflectance = 0.2 })
 		hide()
 	end,
 	Wings = function(mesh)
 		for _, side in { -1, 1 } do
-			mesh("Wing", { Material = Enum.Material.Neon, Tint = 0.5, Move = function(t)
+			mesh("Wing", { Material = Enum.Material.Neon, Tint = 0.5, Look = "Wings", Move = function(t)
 				local flap = math.sin(t * 2.2) * math.rad(10)
 				-- the right wing spreads to +x; the left one is the same wing turned around
 				local turn = side == 1 and CFrame.new() or CFrame.Angles(0, math.pi, 0)
-				return CFrame.new(side * 1.2, 2.8, 1.75) * turn * CFrame.Angles(0, math.rad(-15), flap)
+				return CFrame.new(side * 1.2, 2.8, 1.75) * turn * CFrame.Angles(0, math.rad(15), flap)
 			end })
 		end
 	end,
 	Halo = function(mesh)
-		mesh("Halo", { Material = Enum.Material.Neon, Color = GOLD_TRIM, Move = function(t)
+		mesh("Halo", { Material = Enum.Material.Foil, Color = GOLD_TRIM, Reflectance = 0.2, Move = function(t)
 			return CFrame.new(0, 6.7, 1.1) * CFrame.Angles(0, t * 1.2, 0)
 		end })
 	end,
@@ -562,7 +562,7 @@ local MODEL_BUILDERS = {
 	Orbit = function(add)
 		for i = 1, 3 do
 			local phase = i / 3 * math.pi * 2
-			add({ Shape = Enum.PartType.Ball, Size = Vector3.new(0.6, 0.6, 0.6), Tint = i / 3, Move = function(t)
+			add({ Shape = Enum.PartType.Ball, Size = Vector3.new(0.6, 0.6, 0.6), Tint = i / 3, Look = "Orbs", Move = function(t)
 				local a = phase + t * 1.4
 				return CFrame.new(math.cos(a) * 2.6, 1.4 + math.sin(t * 2 + phase) * 0.6, math.sin(a) * 2.6)
 			end })
@@ -624,15 +624,24 @@ local function buildModel(seat, info, skin)
 	end
 	local holder = Instance.new("Model")
 	holder.Name = "SkinEffect"
-	local function add(props)
-		return decoPart(holder, info, seat, props)
+	-- a skin's Look gives some pieces a fixed color (e.g. the Cosmic Throne's purple body and pink wings)
+	local function look(props)
+		local color = props.Look and skin.Look and skin.Look[props.Look]
+		if color then
+			props.Color = color
+		end
+		return props
 	end
-	local skinMaterial = Enum.Material[skin.Material] or Enum.Material.SmoothPlastic
+	local function add(props)
+		return decoPart(holder, info, seat, look(props))
+	end
+	-- the smooth mesh bodies look best shiny, not glowing: Neon skins use SmoothPlastic there
+	local skinMaterial = skin.Material ~= "Neon" and Enum.Material[skin.Material] or Enum.Material.SmoothPlastic
 	local function mesh(name, props)
 		if props.SkinMaterial then
 			props.Material = skinMaterial
 		end
-		return meshPart(holder, info, seat, name, props)
+		return meshPart(holder, info, seat, name, look(props))
 	end
 	local function hide()
 		hideChair(info, seat)
