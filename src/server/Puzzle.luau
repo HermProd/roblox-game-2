@@ -69,8 +69,8 @@ end
 -- Checks one guess against a player's round. Changes `round` only if the guess counts.
 -- round = { Answer, Left, Right, Used = { [index] = true }, Count, Solved, Log = { {Word, Distance} } }
 -- Returns { Ok = true, Word, Distance, Replaced = "Left"/"Right"/nil, Solved } or { Ok = false, Error }
--- A guess only counts if it is closer to the answer than at least one of the two shown words; it then
--- replaces the farther one, and the two words are kept in A-Z order.
+-- The answer is always between round.Left and round.Right (A-Z order). A guess only counts if it is
+-- between them; it then replaces the word on its side, so the gap keeps closing in on the answer.
 function Puzzle.Guess(round, text)
 	if type(text) ~= "string" then
 		return { Ok = false, Error = "Type a word to guess." }
@@ -97,12 +97,10 @@ function Puzzle.Guess(round, text)
 	end
 
 	local distance = math.abs(index - round.Answer)
-	local leftDistance = math.abs(round.Left - round.Answer)
-	local rightDistance = math.abs(round.Right - round.Answer)
-	-- only guesses closer to the secret word than at least one of the two shown words count
-	-- (a farther guess isn't accepted: it doesn't count as a guess and can be tried again later)
-	if distance >= math.max(leftDistance, rightDistance) then
-		return { Ok = false, Error = string.upper(word) .. " is farther away than both words. Try a word closer to the secret word!" }
+	-- the secret word is always between the two shown words, so only a guess between them counts
+	-- (anything outside is farther away; it doesn't count as a guess and can be tried again later)
+	if distance ~= 0 and (index <= round.Left or index >= round.Right) then
+		return { Ok = false, Error = string.upper(word) .. " isn't between " .. string.upper(Dictionary.WordAt(round.Left)) .. " and " .. string.upper(Dictionary.WordAt(round.Right)) .. ". Try a word in between!" }
 	end
 
 	round.Used[index] = true
@@ -110,20 +108,12 @@ function Puzzle.Guess(round, text)
 	local replaced = nil
 	if distance == 0 then
 		round.Solved = true
+	elseif index < round.Answer then
+		round.Left = index -- the new top word
+		replaced = "Left"
 	else
-		-- the guess replaces whichever of the two words is farther from the secret word
-		if leftDistance >= rightDistance then
-			round.Left = index
-			replaced = "Left"
-		else
-			round.Right = index
-			replaced = "Right"
-		end
-		-- keep the two words in A-Z order: the top word is always the one nearer A
-		if round.Left > round.Right then
-			round.Left, round.Right = round.Right, round.Left
-			replaced = replaced == "Left" and "Right" or "Left"
-		end
+		round.Right = index -- the new bottom word
+		replaced = "Right"
 	end
 	round.Best = math.min(round.Best or math.huge, distance)
 	table.insert(round.Log, { Word = word, Distance = distance })

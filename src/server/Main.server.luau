@@ -200,6 +200,25 @@ Lobby.Build({
 		Remotes.OpenPlay:FireClient(player, mode)
 	end,
 	ClaimLogin = claimLogin,
+	-- the matchmaking tables: press once to join that queue, again to leave it
+	Table = function(player, mode, difficulty)
+		if Match.Of(player) then
+			toast(player, "Finish your current round first!", "error")
+			return
+		end
+		if Matchmaking.QueuedIn(player) == mode .. ":" .. difficulty then
+			Matchmaking.Leave(player)
+			toast(player, "You left the queue.", "info")
+			return
+		end
+		local ok, err = Matchmaking.Join(player, mode, difficulty)
+		if ok then
+			toast(player, "Joined " .. Config.Modes[mode].Name .. " (" .. difficulty .. ")! Waiting for players...", "good")
+		else
+			toast(player, err or "Couldn't join.", "error")
+		end
+	end,
+	QueueStatus = Matchmaking.Status,
 })
 
 Match.SetHooks({

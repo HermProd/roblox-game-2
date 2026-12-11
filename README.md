@@ -2,8 +2,8 @@
 
 A Roblox word game made with Rojo. Two words are shown, and a secret word sits between them in the dictionary.
 Every guess tells you how many dictionary words away you are ("1,204 WORDS AWAY"), never whether you're above or below.
-Both shown words say how far away they are. A guess only counts if it is closer than at least one of them; it then replaces
-the farther one (the top word is always nearer A, the bottom nearer Z). Fewest guesses wins; ties go to the faster time.
+The secret word is always between the two shown words (top nearer A, bottom nearer Z). A guess only counts if it is between
+them; it then replaces the word on its side, closing in on the secret word. Fewest guesses wins; ties go to the faster time.
 
 ## What's in the game right now
 

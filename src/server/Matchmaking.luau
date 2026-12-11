@@ -22,6 +22,7 @@ for _, mode in QUEUE_MODES do
 end
 local queuedIn = {} -- [player] = queue key ("FFA:Hard")
 local ffaCountdownStarted = {} -- [queue key] = when the Free For All countdown started
+local startedAt = {} -- [queue key] = when its last match started (the lobby tables show "MATCH STARTING!")
 
 local function split(key)
 	return string.match(key, "^(%a+):(%a+)$")
@@ -68,6 +69,7 @@ end
 
 local function start(key, players)
 	local mode, difficulty = split(key)
+	startedAt[key] = os.clock()
 	for _, player in players do
 		removeFrom(queues[key], player)
 		queuedIn[player] = nil
@@ -159,6 +161,27 @@ local function tick()
 			})
 		end
 	end
+end
+
+-- What the lobby's matchmaking tables show: { Count, Needed, Max, StartsIn, Starting } for a queue key
+function Matchmaking.Status(mode, difficulty)
+	local key = tostring(mode) .. ":" .. tostring(difficulty)
+	local list = queues[key]
+	if not list then
+		return nil
+	end
+	local info = Config.Modes[mode]
+	local startsIn = nil
+	if ffaCountdownStarted[key] then
+		startsIn = math.max(0, math.ceil(info.Countdown - (os.clock() - ffaCountdownStarted[key])))
+	end
+	return {
+		Count = #list,
+		Needed = mode == "FFA" and info.MinPlayers or info.Players,
+		Max = info.Players,
+		StartsIn = startsIn,
+		Starting = startedAt[key] ~= nil and os.clock() - startedAt[key] < 5,
+	}
 end
 
 function Matchmaking.Start()

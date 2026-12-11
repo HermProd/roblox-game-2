@@ -206,7 +206,7 @@ UI.Label({ Text = "HOW TO PLAY", Position = UDim2.fromOffset(0, 12), Size = UDim
 local helpText = UI.Label({
 	Text = "A secret word is hiding between the two words, in dictionary (A to Z) order.\n\n"
 		.. "Type any real word. You'll see how many dictionary words away it is from the secret word. You're never told if it's before or after!\n\n"
-		.. "Each of the two words shows how many words away it is. Your guess only counts if it's closer than at least one of them, and then it replaces the farther one. The top word is always the one nearer A, the bottom one nearer Z.\n\n"
+		.. "Your guess has to be between the two words. It replaces the word on its side, so the secret word is always between the top word (nearer A) and the bottom word (nearer Z). Each word shows how many words away it is.\n\n"
 		.. "Find the secret word in as few guesses as you can. Fewest guesses wins!\n\n"
 		.. "Stuck on the Daily? Buy a HINT to see the next letter of the secret word.",
 	Position = UDim2.fromOffset(28, 64),

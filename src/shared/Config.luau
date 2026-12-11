@@ -4,6 +4,7 @@ local Config = {
 	SaveKey = "MiddleWord_v1", -- DataStore name (change it to wipe everyone's progress)
 	-- Classic stud texture (the image uploaded for Roll a Rock; works in your other games too)
 	StudTexture = "rbxassetid://104937861276089",
+	UseStuds = false, -- the stud look is off (smooth, bright low-poly style); true brings the studs back
 	-- How wide one stud bump is on floors and blocks (smaller = finer pattern). Was 4, now a third of that.
 	StudSize = 4 / 3,
 

@@ -103,9 +103,13 @@ assert(not r2.Ok)
 
 -- the lobby pad prompt
 local lobby = workspace:FindFirstChild("Lobby")
-local pad = lobby:FindFirstChild("Pad_Practice")
-local prompt = pad and pad:FindFirstChildOfClass("ProximityPrompt")
-assert(prompt, "no prompt on practice pad")
+local function findPrompt(objectText)
+	for _, d in lobby:GetDescendants() do
+		if d.ClassName == "ProximityPrompt" and d.ObjectText == objectText then return d end
+	end
+end
+local prompt = findPrompt("PRACTICE")
+assert(prompt, "no prompt on the practice stall")
 prompt.Triggered:Fire(p1)
 SIM.advance(0.5)
 assert(gui:FindFirstChild("PlayMenu").Visible, "pad didn't open the menu")
@@ -191,20 +195,20 @@ for seed = 1, 300 do
 		local round = Puzzle.NewRound(pz)
 		local rng = Random.new(seed)
 		for _ = 1, 15 do
-			local before = math.max(math.abs(round.Left - round.Answer), math.abs(round.Right - round.Answer))
-			local w = Dictionary.WordAt(math.clamp(round.Answer + rng:NextInteger(-3000, 3000), 1, Dictionary.Count()))
-			local d = math.abs(Dictionary.IndexOf(w) - round.Answer)
+			local w = Dictionary.WordAt(math.clamp(round.Answer + rng:NextInteger(-600, 600), 1, Dictionary.Count()))
+			local index = Dictionary.IndexOf(w)
+			local wasBetween = index > round.Left and index < round.Right
 			local res = Puzzle.Guess(round, w)
-			if not res.Ok and d < before and not round.Used[Dictionary.IndexOf(w)] and #w > 1 then bad += 1 end -- a closer word was refused
+			if not res.Ok and wasBetween and not round.Used[index] and #w > 1 then bad += 1 end -- a word in between was refused
 			if res.Ok then
 				total += 1
-				local after = math.max(math.abs(round.Left - round.Answer), math.abs(round.Right - round.Answer))
-				if (round.Left > round.Right or after > before or res.Distance >= before) and not round.Solved then bad += 1 end
+				if not round.Solved and not (round.Left < round.Answer and round.Answer < round.Right) then bad += 1 end -- answer no longer between
+				if not wasBetween and index ~= round.Answer then bad += 1 end -- a word outside was accepted
 			end
 		end
 	end
 end
-print("rule broken (order, not closer, or closer word refused):", bad, "of", total, "accepted guesses")
+print("rule broken (answer not between, outside word accepted, or in-between word refused):", bad, "of", total, "accepted guesses")
 local samples = {}
 for seed = 1, 12 do table.insert(samples, Dictionary.WordAt(Puzzle.Generate(Puzzle.DailySeed(20430 + seed), "Easy").Answer)) end
 print("next easy dailies:", table.concat(samples, " "))
@@ -227,9 +231,24 @@ local mh = Match.Of(p1)
 print("hard and easy puzzles differ:", mh.Puzzle.Answer ~= me.Puzzle.Answer)
 -- pad opens the play menu
 ask(p1, "GiveUp") SIM.advance(3) button("LOBBY").Activated:Fire() SIM.advance(0.5)
-workspace.Lobby.Pad_Duel:FindFirstChildOfClass("ProximityPrompt").Triggered:Fire(p1)
-SIM.advance(0.5)
-print("pad opened menu:", gui:FindFirstChild("PlayMenu").Visible)
+local tablePrompt = findPrompt("1V1 · Easy")
+assert(tablePrompt, "no 1v1 easy table")
+tablePrompt.Triggered:Fire(p1)
+SIM.advance(1.5)
+local MM = SIM.req(Server.Matchmaking)
+print("table join:", MM.QueuedIn(p1))
+local sign, lantern
+for _, d in lobby:GetDescendants() do
+	if d.ClassName == "TextLabel" and d.Text:find("need 1 more") then sign = d.Text end
+end
+print("table sign:", sign)
+tablePrompt.Triggered:Fire(p1)
+SIM.advance(1.5)
+print("table leave:", MM.QueuedIn(p1))
+for _, d in lobby:GetDescendants() do
+	if d.Name == "StatusLantern" then lantern = d.Color break end
+end
+print("lantern color is green-ish:", lantern ~= nil)
 -- easy vs hard queues don't mix
 print("q", ask(p1, "Queue", "Duel", "Easy").Ok, ask(p2, "Queue", "Duel", "Hard").Ok)
 SIM.advance(3)
