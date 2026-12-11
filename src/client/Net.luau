@@ -1,10 +1,10 @@
--- The connection to the server, and the latest profile it sent (coins, level, stats).
+-- The connection to the server, and the latest profile it sent (Net.Data: coins, level, stats).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Net = {
 	Remotes = remotes,
-	Profile = nil,
+	Data = nil, -- the latest profile (coins, level, stats). (Net.Profile is the RemoteEvent.)
 	ProfileChanged = Instance.new("BindableEvent"),
 }
 
@@ -22,7 +22,7 @@ function Net.Ask(action, ...)
 end
 
 Net.Profile.OnClientEvent:Connect(function(profile)
-	Net.Profile = profile
+	Net.Data = profile
 	Net.ProfileChanged:Fire(profile)
 end)
 

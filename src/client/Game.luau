@@ -113,11 +113,12 @@ UI.TextStroke(countdownLabel, 6)
 
 -- guesses so far (right side)
 local history = UI.Panel({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 136), Size = UDim2.fromOffset(260, 400), ZIndex = 5, Parent = screen })
-UI.Label({ Text = "YOUR GUESSES", Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 30), ZIndex = 6, Parent = history })
+UI.Label({ Text = "YOUR GUESSES", Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 26), ZIndex = 6, Parent = history })
+local bestLabel = UI.Label({ Text = "", Position = UDim2.fromOffset(8, 32), Size = UDim2.new(1, -16, 0, 18), TextColor3 = C.Green, ZIndex = 6, Parent = history })
 local historyList = UI.Make("ScrollingFrame", {
 	BackgroundTransparency = 1,
-	Position = UDim2.fromOffset(8, 44),
-	Size = UDim2.new(1, -16, 1, -52),
+	Position = UDim2.fromOffset(8, 54),
+	Size = UDim2.new(1, -16, 1, -62),
 	CanvasSize = UDim2.new(),
 	AutomaticCanvasSize = Enum.AutomaticSize.Y,
 	ScrollBarThickness = 6,
@@ -183,6 +184,36 @@ end
 -- bottom buttons
 local giveUpButton = UI.Button({ Text = "GIVE UP", Color = C.Red, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 16, 1, -20), Size = UDim2.fromOffset(140, 50), ZIndex = 6, Parent = screen })
 
+-- how to play (opens by itself on your first round, and with the ? button)
+local help = UI.Panel({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(600, 420), Visible = false, ZIndex = 35, Parent = screen })
+UI.Label({ Text = "HOW TO PLAY", Position = UDim2.fromOffset(0, 12), Size = UDim2.new(1, 0, 0, 44), ZIndex = 36, Parent = help })
+local helpText = UI.Label({
+	Text = "A secret word is hiding between the two words, in dictionary (A to Z) order.\n\n"
+		.. "Type any real word. You'll see how many dictionary words away it is from the secret word. You're never told if it's before or after!\n\n"
+		.. "Your guess replaces whichever of the two words it's closest to.\n\n"
+		.. "Find the secret word in as few guesses as you can. Fewest guesses wins!",
+	Position = UDim2.fromOffset(28, 64),
+	Size = UDim2.new(1, -56, 1, -150),
+	TextScaled = false,
+	TextSize = 22,
+	TextWrapped = true,
+	Font = Enum.Font.GothamBold,
+	TextYAlignment = Enum.TextYAlignment.Top,
+	ZIndex = 36,
+	Parent = help,
+})
+helpText.TextXAlignment = Enum.TextXAlignment.Left
+local helpOk = UI.Button({ Text = "GOT IT!", Color = C.Green, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), Size = UDim2.fromOffset(200, 56), ZIndex = 37, Parent = help }, function()
+	help.Visible = false
+	UI.Deselect()
+end)
+local function showHelp()
+	UI.PopIn(help)
+	UI.Select(helpOk)
+end
+UI.Button({ Text = "?", Color = C.Orange, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 50, 0.5, 0), Size = UDim2.fromOffset(44, 44), ZIndex = 6, Parent = header }, showHelp)
+local helpShown = false
+
 -- ===== Showing words =====
 local function flip(card, label, text)
 	if label.Text == text then
@@ -195,7 +226,12 @@ local function flip(card, label, text)
 	end)
 end
 
+local best = nil -- { Word, Distance }
 local function addHistory(word, distance, index)
+	if not best or distance < best.Distance then
+		best = { Word = word, Distance = distance }
+		bestLabel.Text = distance == 0 and ("Solved: " .. word) or ("Closest: " .. word .. " (" .. distance .. ")")
+	end
 	local text, color = warmth(distance)
 	local row = UI.Make("Frame", { BackgroundColor3 = color, Size = UDim2.new(1, -8, 0, 40), LayoutOrder = -index, ZIndex = 7, Parent = historyList })
 	UI.Corner(row, 8)
@@ -228,7 +264,7 @@ local function setError(text)
 end
 
 local function canType()
-	return current ~= nil and not current.Done and os.clock() >= current.StartAt
+	return current ~= nil and not current.Done and os.clock() >= current.StartAt and not help.Visible
 end
 
 local function submit()
@@ -399,6 +435,8 @@ Net.MatchStart.OnClientEvent:Connect(function(info)
 	countdownLabel.Visible = info.Countdown > 0
 	countdownLabel.Text = ""
 	clear(historyList)
+	best = nil
+	bestLabel.Text = ""
 	for i, entry in info.Log or {} do
 		table.insert(current.Log, entry)
 		addHistory(string.upper(entry.Word), entry.Distance, i)
@@ -413,6 +451,12 @@ Net.MatchStart.OnClientEvent:Connect(function(info)
 		hintLabel.Text = "Press X to type a guess"
 	end
 	UI.PopIn(board)
+	help.Visible = false
+	if not helpShown then
+		helpShown = true
+		showHelp()
+		return
+	end
 	if info.Countdown <= 0 and not UI.IsGamepad() and not UI.IsTouch() then
 		task.defer(function()
 			box:CaptureFocus()

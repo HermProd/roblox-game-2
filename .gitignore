@@ -3,3 +3,4 @@ rojo
 *.rbxl
 *.rbxlx
 *.lock
+tools/sim/run.luau

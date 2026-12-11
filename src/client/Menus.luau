@@ -257,7 +257,7 @@ local function refresh(p)
 	end
 end
 Net.ProfileChanged.Event:Connect(refresh)
-refresh(Net.Profile)
+refresh(Net.Data)
 
 -- Coins counting up when they change
 local shownCoins = nil
@@ -304,8 +304,8 @@ function Menus.SetInGame(value)
 	if value then
 		playMenu.Visible, statsPanel.Visible, queueBar.Visible = false, false, false
 	end
-	if Net.Profile then
-		rewardButton.Visible = Net.Profile.CanClaimLogin and not value
+	if Net.Data then
+		rewardButton.Visible = Net.Data.CanClaimLogin and not value
 	end
 end
 
