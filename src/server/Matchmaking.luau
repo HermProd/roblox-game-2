@@ -24,6 +24,7 @@ for _, mode in QUEUE_MODES do
 	end
 end
 local queuedIn = {} -- [player] = queue key ("FFA:Hard")
+local sideOf = {} -- [player] = 1 or 2: the team of the 2v2 chair they sat in (nil from the menu)
 local ffaCountdownStarted = {} -- [queue key] = when the Free For All countdown started
 local startedAt = {} -- [queue key] = when its last match started (the lobby tables show "MATCH STARTING!")
 
@@ -58,6 +59,7 @@ function Matchmaking.Leave(player)
 	if mode then
 		removeFrom(queues[mode], player)
 		queuedIn[player] = nil
+		sideOf[player] = nil
 		if player.Parent then
 			Remotes.QueueStatus:FireClient(player, nil)
 		end
@@ -73,7 +75,7 @@ function Matchmaking.Key(mode, difficulty, tableId)
 	return key
 end
 
-function Matchmaking.Join(player, mode, difficulty, tableId)
+function Matchmaking.Join(player, mode, difficulty, tableId, side)
 	local base = Matchmaking.Key(mode, difficulty)
 	if not queues[base] then
 		return false, "That mode doesn't exist."
@@ -89,6 +91,7 @@ function Matchmaking.Join(player, mode, difficulty, tableId)
 	Matchmaking.Leave(player)
 	table.insert(queues[key], player)
 	queuedIn[player] = key
+	sideOf[player] = (side == 1 or side == 2) and side or nil
 	return true
 end
 
@@ -106,9 +109,23 @@ local function start(key, players)
 	end
 	local teams = nil
 	if mode == "Teams" then
+		-- players keep the team of the chair they sat in; everyone else fills the gaps
 		teams = {}
-		for i, player in players do
-			teams[player] = i <= #players / 2 and 1 or 2
+		local size = { 0, 0 }
+		local perTeam = #players / 2
+		for _, player in players do
+			local side = sideOf[player]
+			if side and size[side] < perTeam then
+				teams[player] = side
+				size[side] += 1
+			end
+		end
+		for _, player in players do
+			if not teams[player] then
+				local side = size[1] < perTeam and 1 or 2
+				teams[player] = side
+				size[side] += 1
+			end
 		end
 	end
 	local arena = Arena.Acquire()

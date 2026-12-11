@@ -1,9 +1,10 @@
 -- Loads and saves each player's progress: coins, XP and level, match stats, ranked rating,
--- Daily Puzzle record, login streak. Only the server changes any of it.
+-- Daily Puzzle record, login streak, chair skins. Only the server changes any of it.
 local DataStoreService = game:GetService("DataStoreService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Crates = require(ReplicatedStorage.Shared.Crates)
 local Remotes = require(script.Parent.Remotes)
 
 local PlayerData = {}
@@ -39,8 +40,8 @@ local function newData()
 		DailyHard = { LastDay = -1, Streak = 0, Best = 0, Wins = 0, Today = nil, InProgress = nil }, -- the Hard Daily
 		Login = { LastDay = -1, Streak = 0, Claimed = -1 },
 		Practice = { Day = -1, Rewarded = 0 },
-		Inventory = {},
-		Equipped = {},
+		Inventory = {}, -- chair skins owned: { [skinId] = true }
+		Equipped = { Chair = Crates.Default },
 	}
 end
 
@@ -61,6 +62,16 @@ local function normalize(data)
 				data[key][k] = v
 			end
 		end
+	end
+	-- chair skins: only real skins, and the equipped one must be owned
+	for id in data.Inventory do
+		if type(id) ~= "string" or not Crates.Skins[id] then
+			data.Inventory[id] = nil
+		end
+	end
+	local chair = data.Equipped.Chair
+	if type(chair) ~= "string" or not Crates.Skins[chair] or (chair ~= Crates.Default and not data.Inventory[chair]) then
+		data.Equipped.Chair = Crates.Default
 	end
 	data.Level = math.max(1, math.floor(data.Level))
 	data.Coins = math.max(0, math.floor(data.Coins))
@@ -192,11 +203,14 @@ function PlayerData.Send(player)
 		},
 		LoginStreak = data.Login.Streak,
 		CanClaimLogin = data.Login.Claimed ~= day,
+		Skins = data.Inventory,
+		ChairSkin = data.Equipped.Chair,
 	})
 	-- what other players see over your head
 	player:SetAttribute("Level", data.Level)
 	player:SetAttribute("Title", PlayerData.Title(data))
 	player:SetAttribute("Wins", data.Wins)
+	player:SetAttribute("ChairSkin", data.Equipped.Chair) -- (the lobby chairs read this when you sit down)
 end
 
 function PlayerData.AddCoins(player, amount)

@@ -13,6 +13,7 @@ local Match = require(Server.Match)
 local Matchmaking = require(Server.Matchmaking)
 local Lobby = require(Server.Lobby)
 local Leaderboards = require(Server.Leaderboards)
+local Shop = require(Server.Shop)
 
 Dictionary.Load() -- (so the first guess of the day isn't slow)
 
@@ -105,8 +106,11 @@ actions.Queue = function(player, mode, difficulty)
 end
 actions.LeaveQueue = function(player)
 	Matchmaking.Leave(player)
+	Lobby.Unseat(player.Character) -- (get up from the table chair too)
 	return { Ok = true }
 end
+actions.BuyCrate = Shop.BuyCrate
+actions.EquipSkin = Shop.Equip
 actions.Practice = startPractice
 actions.Daily = startDaily
 actions.ClaimLogin = claimLogin
@@ -199,26 +203,29 @@ Lobby.Build({
 		end
 	end,
 	ClaimLogin = claimLogin,
-	-- the matchmaking tables: press once to join that queue, again to leave it
-	Table = function(player, mode, difficulty, tableId)
+	-- the matchmaking tables: sitting in a chair queues you for that table, standing up leaves.
+	-- side = 1 (blue chair) or 2 (red chair) at the 2v2 tables, so you play for that team.
+	Sit = function(player, mode, difficulty, tableId, side)
 		if Match.Of(player) then
-			toast(player, "Finish your current round first!", "error")
 			return
 		end
-		if Matchmaking.QueuedIn(player) == Matchmaking.Key(mode, difficulty, tableId) then
-			Matchmaking.Leave(player)
-			toast(player, "You left the queue.", "info")
-			return
-		end
-		local ok, err = Matchmaking.Join(player, mode, difficulty, tableId)
+		local ok, err = Matchmaking.Join(player, mode, difficulty, tableId, side)
 		if ok then
-			toast(player, "Joined " .. Config.Modes[mode].Name .. " (" .. difficulty .. ")! Waiting for players...", "good")
+			toast(player, "Queued for " .. Config.Modes[mode].Name .. " (" .. difficulty .. ")! Stay seated...", "good")
 		else
 			toast(player, err or "Couldn't join.", "error")
 		end
 	end,
+	Stand = function(player, mode, difficulty, tableId)
+		if Matchmaking.QueuedIn(player) == Matchmaking.Key(mode, difficulty, tableId) then
+			Matchmaking.Leave(player)
+			toast(player, "You got up, so you left the queue.", "info")
+		end
+	end,
 	QueueStatus = Matchmaking.Status,
 })
+
+Shop.OnEquip(Lobby.RefreshSkin)
 
 Match.SetHooks({
 	OnWin = Leaderboards.RecordWin,

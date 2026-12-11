@@ -8,10 +8,12 @@
 --   Beyond: the river and its flat wooden bridges, the campsite, a round hut, the waterfall and the dock.
 --
 -- Everything is smooth anchored parts (no terrain): flat grass, a part-built river, low-poly mountains.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Lighting = game:GetService("Lighting")
 
 local WordOfDay = require(ReplicatedStorage.Shared.WordOfDay)
+local Crates = require(ReplicatedStorage.Shared.Crates)
 local Leaderboards = require(script.Parent.Leaderboards)
 
 local Lobby = {}
@@ -213,9 +215,9 @@ end
 local function chair(position, target, color)
 	local cf = CFrame.lookAt(position, Vector3.new(target.X, position.Y, target.Z))
 	local seat = part({ ClassName = "Seat", Name = "Chair", Size = Vector3.new(2.6, 0.6, 2.6), CFrame = cf * CFrame.new(0, 1.8, 0), Color = color, Material = Enum.Material.SmoothPlastic })
-	part({ Name = "ChairBack", Size = Vector3.new(2.6, 2.6, 0.4), CFrame = cf * CFrame.new(0, 3.3, 1.2), Color = color })
+	local back = part({ Name = "ChairBack", Size = Vector3.new(2.6, 2.6, 0.4), CFrame = cf * CFrame.new(0, 3.3, 1.2), Color = color })
 	part({ Name = "ChairLegs", Size = Vector3.new(2, 1.5, 2), CFrame = cf * CFrame.new(0, 0.75, 0), Color = WOOD_DARK, Material = Enum.Material.Wood })
-	return seat
+	return seat, back
 end
 
 -- Fence: posts at the points, two rails between neighbours
@@ -401,10 +403,78 @@ local function bridge(x, width)
 end
 
 -- ===== Matchmaking tables =====
--- Every table has its own queue: press X / E / tap at a table to sit down, again to get up.
+-- Every table has its own queue: sit in one of its chairs to join, get up to leave.
 local stations = {} -- { Mode, Difficulty, Id, Light, Trim, Status }
 local STATUS_COLORS = { Open = GREEN, Filling = ORANGE, Starting = RED }
 local TITLES = { Duel = "1V1", Teams = "2V2", FFA = "FREE FOR ALL" }
+
+-- ===== Chair skins =====
+-- While you sit in a table chair it shows your equipped skin; when you get up it goes back to normal.
+local seated = {} -- [seat] = { Player, Back, Color, BackColor }
+local function paint(seat, player)
+	local info = seated[seat]
+	if not info then
+		return
+	end
+	local old = seat:FindFirstChild("SkinEffect")
+	if old then
+		old:Destroy()
+	end
+	local skinId = player and player:GetAttribute("ChairSkin")
+	local skin = skinId and skinId ~= Crates.Default and Crates.Skins[skinId]
+	if not skin then
+		seat.Color, seat.Material, seat.Reflectance = info.Color, Enum.Material.SmoothPlastic, 0
+		info.Back.Color, info.Back.Material = info.BackColor, Enum.Material.SmoothPlastic
+		return
+	end
+	local material = Enum.Material[skin.Material] or Enum.Material.SmoothPlastic
+	seat.Color, seat.Material = skin.Seat, material
+	seat.Reflectance = (skin.Material == "Glass" or skin.Material == "Foil") and 0.25 or 0
+	info.Back.Color, info.Back.Material = skin.Back, material
+	local effect
+	if skin.Effect == "Fire" then
+		effect = Instance.new("Fire")
+		effect.Color, effect.SecondaryColor, effect.Size, effect.Heat = skin.Seat, skin.Back, 3, 6
+	elseif skin.Effect == "Sparkles" then
+		effect = Instance.new("Sparkles")
+		effect.SparkleColor = skin.Back
+	elseif skin.Effect == "Glow" then
+		effect = Instance.new("PointLight")
+		effect.Color, effect.Range, effect.Brightness = skin.Seat, 10, 1.5
+	end
+	if effect then
+		effect.Name = "SkinEffect"
+		effect.Parent = seat
+	end
+end
+
+-- Repaint the chair a player is sitting in (after they equip a new skin)
+function Lobby.RefreshSkin(player)
+	for seat, info in seated do
+		if info.Player == player then
+			paint(seat, player)
+		end
+	end
+end
+
+-- Sitting in this table chair queues you; standing up leaves the queue
+local function tableSeat(seat, back, onSit, onStand)
+	seated[seat] = { Player = nil, Back = back, Color = seat.Color, BackColor = back.Color }
+	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+		local info = seated[seat]
+		local humanoid = seat.Occupant
+		local player = humanoid and Players:GetPlayerFromCharacter(humanoid.Parent)
+		local previous = info.Player
+		info.Player = player
+		paint(seat, player)
+		if previous and previous ~= player then
+			onStand(previous)
+		end
+		if player and player ~= previous then
+			onSit(player)
+		end
+	end)
+end
 
 -- a table at center; its sign stands on the side facing `target` (the path)
 local function station(mode, difficulty, center, target, hooks)
@@ -412,6 +482,13 @@ local function station(mode, difficulty, center, target, hooks)
 	local accent = difficulty == "Easy" and GREEN or RED
 	local title = TITLES[mode]
 	local facing = CFrame.lookAt(center, Vector3.new(target.X, 0, target.Z))
+	local function seatAt(seat, back, side)
+		tableSeat(seat, back, function(player)
+			hooks.Sit(player, mode, difficulty, id, side)
+		end, function(player)
+			hooks.Stand(player, mode, difficulty, id)
+		end)
+	end
 
 	if mode == "FFA" then
 		-- a big round table with eight chairs
@@ -421,7 +498,7 @@ local function station(mode, difficulty, center, target, hooks)
 		local colors = { RED, ORANGE, GOLD, GREEN, BLUE, Color3.fromRGB(170, 110, 255), Color3.fromRGB(255, 120, 170), WHITE }
 		for i = 1, 8 do
 			local a = (i - 0.5) / 8 * math.pi * 2
-			chair(center + Vector3.new(math.cos(a) * 8, 0, math.sin(a) * 8), center, colors[i])
+			seatAt(chair(center + Vector3.new(math.cos(a) * 8, 0, math.sin(a) * 8), center, colors[i]))
 		end
 	else
 		-- a wooden picnic table
@@ -433,13 +510,15 @@ local function station(mode, difficulty, center, target, hooks)
 		end
 		if mode == "Duel" then
 			-- two chairs facing each other
-			chair((facing * CFrame.new(-5, 0, 0)).Position, center, accent)
-			chair((facing * CFrame.new(5, 0, 0)).Position, center, accent)
+			seatAt(chair((facing * CFrame.new(-5, 0, 0)).Position, center, accent))
+			seatAt(chair((facing * CFrame.new(5, 0, 0)).Position, center, accent))
 		else
 			-- two blue chairs against two red chairs
 			for _, sz in { -2.2, 2.2 } do
-				chair((facing * CFrame.new(-5, 0, sz)).Position, (facing * CFrame.new(0, 0, sz)).Position, BLUE)
-				chair((facing * CFrame.new(5, 0, sz)).Position, (facing * CFrame.new(0, 0, sz)).Position, RED)
+				local blueSeat, blueBack = chair((facing * CFrame.new(-5, 0, sz)).Position, (facing * CFrame.new(0, 0, sz)).Position, BLUE)
+				seatAt(blueSeat, blueBack, 1)
+				local redSeat, redBack = chair((facing * CFrame.new(5, 0, sz)).Position, (facing * CFrame.new(0, 0, sz)).Position, RED)
+				seatAt(redSeat, redBack, 2)
 			end
 		end
 	end
@@ -458,12 +537,6 @@ local function station(mode, difficulty, center, target, hooks)
 	label(gui, { Size = UDim2.new(1, 0, 0.2, 0), Position = UDim2.fromScale(0, 0.45), Text = string.upper(difficulty), TextColor3 = accent })
 	local status = label(gui, { Size = UDim2.new(0.94, 0, 0.26, 0), Position = UDim2.fromScale(0.03, 0.7), Text = "" })
 
-	-- the prompt (on an invisible spot over the table, so it shows from every side)
-	local anchor = part({ Name = "QueueSpot", Size = Vector3.new(1, 1, 1), Position = center + Vector3.new(0, 4.5, 0), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
-	prompt(anchor, "Join / leave queue", title .. " · " .. difficulty, function(player)
-		hooks.Table(player, mode, difficulty, id)
-	end, mode == "FFA" and 11 or 8)
-
 	table.insert(stations, { Mode = mode, Difficulty = difficulty, Id = id, Light = bar, Trim = trim, Status = status })
 end
 
@@ -479,7 +552,7 @@ local function updateStations(hooks)
 			elseif info.Count > 0 then
 				state, text = "Filling", info.Count .. "/" .. info.Needed .. " · need " .. (info.Needed - info.Count) .. " more!"
 			else
-				state, text = "Open", "Open · 0/" .. info.Needed
+				state, text = "Open", "Sit down to play!"
 			end
 			s.Status.Text = text
 			s.Light.Color = STATUS_COLORS[state]

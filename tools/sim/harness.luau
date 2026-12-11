@@ -208,6 +208,7 @@ function Players:GetPlayers() local out = {} for _, p in playerList do if p.Pare
 function Players:GetUserThumbnailAsync() return "rbxthumb://x", true end
 function Players:CreateHumanoidModelFromUserId() local m = new("Model", "Statue") new("Humanoid").Parent = m return m end
 function Players:GetNameFromUserIdAsync(id) return "User" .. id end
+function Players:GetPlayerFromCharacter(char) for _, p in playerList do if p.Character == char and char ~= nil then return p end end return nil end
 local DataStoreService = service("DataStoreService")
 local stores = {}
 local function makeStore(name)
@@ -360,6 +361,20 @@ local function runScript(path)
 	task.spawn(f)
 end
 
+-- sit a player's character in a seat (or pass nil to stand up)
+local function sit(player, seat)
+	local humanoid = player.Character and player.Character:FindFirstChild("Humanoid")
+	local old = humanoid and humanoid.SeatPart
+	if old then
+		old.Occupant = nil
+		humanoid.SeatPart = nil
+	end
+	if seat then
+		humanoid.SeatPart = seat
+		seat.Occupant = humanoid
+	end
+end
+
 local function newPlayer(id, name)
 	local p = new("Player", name)
 	p.UserId = id
@@ -376,4 +391,4 @@ local function newPlayer(id, name)
 	return p
 end
 
-SIM = { advance = advance, runScript = runScript, newPlayer = newPlayer, Players = Players, ReplicatedStorage = ReplicatedStorage, LOG = LOG, stores = stores, CLIENT_ROOT = CLIENT_ROOT, scripts = scripts, makeEnv = makeEnv, req = req, boundActions = boundActions, now = function() return now end, workspace = workspace, setNow = function(t) now = t end }
+SIM = { advance = advance, runScript = runScript, newPlayer = newPlayer, sit = sit, Players = Players, ReplicatedStorage = ReplicatedStorage, LOG = LOG, stores = stores, CLIENT_ROOT = CLIENT_ROOT, scripts = scripts, makeEnv = makeEnv, req = req, boundActions = boundActions, now = function() return now end, workspace = workspace, setNow = function(t) now = t end }

@@ -5,6 +5,7 @@ local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Co
 local folder = script.Parent
 require(folder:WaitForChild("UI"))
 require(folder:WaitForChild("Notify"))
+require(folder:WaitForChild("Shop"))
 require(folder:WaitForChild("Menus"))
 require(folder:WaitForChild("Game"))
 

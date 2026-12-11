@@ -224,9 +224,11 @@ local mh = Match.Of(p1)
 print("hard and easy puzzles differ:", mh.Puzzle.Answer ~= me.Puzzle.Answer)
 -- pad opens the play menu
 ask(p1, "GiveUp") SIM.advance(3) button("LOBBY").Activated:Fire() SIM.advance(0.5)
-local tablePrompt = findPrompt("1V1 · Easy")
-assert(tablePrompt, "no 1v1 easy table")
-tablePrompt.Triggered:Fire(p1)
+local chairs = {}
+for _, d in lobby:GetDescendants() do
+	if d.ClassName == "Seat" and d.Name == "Chair" then table.insert(chairs, d) end
+end
+SIM.sit(p1, chairs[1]) -- (the first 1V1 Easy table)
 SIM.advance(1.5)
 local MM = SIM.req(Server.Matchmaking)
 print("table join:", MM.QueuedIn(p1))
@@ -235,7 +237,7 @@ for _, d in lobby:GetDescendants() do
 	if d.ClassName == "TextLabel" and d.Text:find("need 1 more") then sign = d.Text end
 end
 print("table sign:", sign)
-tablePrompt.Triggered:Fire(p1)
+SIM.sit(p1, nil)
 SIM.advance(1.5)
 print("table leave:", MM.QueuedIn(p1))
 for _, d in lobby:GetDescendants() do
@@ -244,19 +246,20 @@ end
 print("status light present:", lantern ~= nil)
 local counts = {}
 for _, d in lobby:GetDescendants() do
-	if d.ClassName == "ProximityPrompt" and d.ActionText == "Join / leave queue" then counts[d.ObjectText] = (counts[d.ObjectText] or 0) + 1 end
+	if d.Name == "StationSign" then local t = d:FindFirstChildWhichIsA("SurfaceGui", true) counts[#counts + 1] = t end
 end
-print("tables:", counts["1V1 · Easy"], counts["1V1 · Hard"], counts["2V2 · Easy"], counts["2V2 · Hard"], counts["FREE FOR ALL · Easy"], counts["FREE FOR ALL · Hard"])
+print("tables:", #counts, "chairs:", #chairs)
 for _, name in { "LanternPost", "Lantern", "LookoutDeck", "Podium", "ShowcaseSign" } do
 	assert(not lobby:FindFirstChild(name, true), name .. " should be gone")
 end
 -- someone at a table + someone queueing from the menu: the menu player sits down at that table
-tablePrompt.Triggered:Fire(p1)
+SIM.sit(p1, chairs[1])
 SIM.advance(1.5)
 print("menu joins table", ask(p2, "Queue", "Duel", "Easy").Ok)
 SIM.advance(2.5)
 print("table + menu matched:", Match.Of(p1) ~= nil and Match.Of(p1) == Match.Of(p2))
 ask(p1, "GiveUp") ask(p2, "GiveUp") SIM.advance(4)
+SIM.sit(p1, nil)
 for _, pl in { p1, p2 } do local m = Match.Of(pl) if m and not m.Ended then m:Finish() end end
 SIM.advance(12) -- (results screen, then back to the lobby)
 -- easy vs hard queues don't mix

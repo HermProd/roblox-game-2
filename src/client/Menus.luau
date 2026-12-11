@@ -1,10 +1,11 @@
--- The lobby screens: coins/level bar, PLAY menu, stats, daily reward button, matchmaking banner.
+-- The lobby screens: coins/level bar, PLAY menu, stats, Store/Inventory icons, daily reward button, matchmaking banner.
 local ContextActionService = game:GetService("ContextActionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local UI = require(script.Parent.UI)
 local Net = require(script.Parent.Net)
 local Notify = require(script.Parent.Notify)
+local Shop = require(script.Parent.Shop)
 local Format = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Format"))
 local C = UI.Colors
 
@@ -42,6 +43,7 @@ local playMenu, statsPanel -- (made below)
 local function toggle(panel)
 	local open = not panel.Visible
 	playMenu.Visible, statsPanel.Visible = false, false
+	Shop.Close()
 	if open then
 		UI.PopIn(panel)
 		UI.Select(panel:FindFirstChild("First", true))
@@ -66,6 +68,25 @@ end)
 local rewardButton = UI.Button({ Text = "DAILY GIFT!", Color = C.Orange, Position = UDim2.fromOffset(16, 256), Size = UDim2.fromOffset(160, 48), Visible = false, Parent = hud }, function()
 	Net.Ask("ClaimLogin")
 end)
+-- Store and Inventory icons
+local function iconButton(name, emoji, caption, color, position, onClick)
+	local button = UI.Button({ Name = name, Text = "", Color = color, Position = position, Size = UDim2.fromOffset(84, 84), Parent = hud }, onClick)
+	UI.Label({ Text = emoji, Position = UDim2.fromScale(0.1, 0), Size = UDim2.fromScale(0.8, 0.62), Parent = button })
+	local label = UI.Label({ Text = caption, Position = UDim2.fromScale(0, 0.62), Size = UDim2.fromScale(1, 0.34), TextColor3 = C.White, Parent = button })
+	UI.TextStroke(label, 2)
+	return button
+end
+local function openShop(tab)
+	playMenu.Visible, statsPanel.Visible = false, false
+	Shop.Open(tab)
+end
+iconButton("StoreIcon", "🛒", "STORE", C.Orange, UDim2.fromOffset(16, 316), function()
+	openShop("Crates")
+end)
+iconButton("InventoryIcon", "🎒", "ITEMS", C.Purple, UDim2.fromOffset(110, 316), function()
+	openShop("Inventory")
+end)
+
 local padHint = UI.Label({
 	Text = "Press Y to play",
 	AnchorPoint = Vector2.new(0.5, 1),
@@ -286,7 +307,7 @@ end)
 
 -- ===== Controller: Y opens PLAY, B closes =====
 ContextActionService:BindAction("MW_Play", function(_, state)
-	if state == Enum.UserInputState.Begin and not inGame then
+	if state == Enum.UserInputState.Begin and not inGame and not Shop.IsOpen() then
 		toggle(playMenu)
 	end
 	return Enum.ContextActionResult.Pass
@@ -320,6 +341,7 @@ function Menus.SetInGame(value)
 	hud.Visible = not value
 	if value then
 		playMenu.Visible, statsPanel.Visible, queueBar.Visible = false, false, false
+		Shop.Close()
 	end
 	if Net.Data then
 		rewardButton.Visible = Net.Data.CanClaimLogin and not value
