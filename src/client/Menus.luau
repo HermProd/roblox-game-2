@@ -6,6 +6,7 @@ local UI = require(script.Parent.UI)
 local Net = require(script.Parent.Net)
 local Notify = require(script.Parent.Notify)
 local Shop = require(script.Parent.Shop)
+local Admin = require(script.Parent.Admin)
 local Format = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Format"))
 local C = UI.Colors
 
@@ -44,6 +45,7 @@ local function toggle(panel)
 	local open = not panel.Visible
 	playMenu.Visible, statsPanel.Visible = false, false
 	Shop.Close()
+	Admin.Close()
 	if open then
 		UI.PopIn(panel)
 		UI.Select(panel:FindFirstChild("First", true))
@@ -78,8 +80,13 @@ local function iconButton(name, emoji, caption, color, position, onClick)
 end
 local function openShop(tab)
 	playMenu.Visible, statsPanel.Visible = false, false
+	Admin.Close()
 	Shop.Open(tab)
 end
+Admin.Init(hud, function()
+	playMenu.Visible, statsPanel.Visible = false, false
+	Shop.Close()
+end)
 iconButton("StoreIcon", "🛒", "STORE", C.Orange, UDim2.fromOffset(16, 316), function()
 	openShop("Crates")
 end)
@@ -313,8 +320,9 @@ ContextActionService:BindAction("MW_Play", function(_, state)
 	return Enum.ContextActionResult.Pass
 end, false, Enum.KeyCode.ButtonY)
 ContextActionService:BindAction("MW_Close", function(_, state)
-	if state == Enum.UserInputState.Begin and (playMenu.Visible or statsPanel.Visible) then
+	if state == Enum.UserInputState.Begin and (playMenu.Visible or statsPanel.Visible or Admin.IsOpen()) then
 		playMenu.Visible, statsPanel.Visible = false, false
+		Admin.Close()
 		UI.Deselect()
 		return Enum.ContextActionResult.Sink
 	end
@@ -342,6 +350,7 @@ function Menus.SetInGame(value)
 	if value then
 		playMenu.Visible, statsPanel.Visible, queueBar.Visible = false, false, false
 		Shop.Close()
+		Admin.Close()
 	end
 	if Net.Data then
 		rewardButton.Visible = Net.Data.CanClaimLogin and not value

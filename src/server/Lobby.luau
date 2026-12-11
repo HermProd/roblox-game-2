@@ -416,12 +416,14 @@ local function paint(seat, player)
 	if not info then
 		return
 	end
-	local old = seat:FindFirstChild("SkinEffect")
-	if old then
-		old:Destroy()
+	for _, child in seat:GetChildren() do
+		if child.Name == "SkinEffect" then
+			child:Destroy()
+		end
 	end
 	local skinId = player and player:GetAttribute("ChairSkin")
 	local skin = skinId and skinId ~= Crates.Default and Crates.Skins[skinId]
+	info.Skin = skin or nil
 	if not skin then
 		seat.Color, seat.Material, seat.Reflectance = info.Color, Enum.Material.SmoothPlastic, 0
 		info.Back.Color, info.Back.Material = info.BackColor, Enum.Material.SmoothPlastic
@@ -431,20 +433,46 @@ local function paint(seat, player)
 	seat.Color, seat.Material = skin.Seat, material
 	seat.Reflectance = (skin.Material == "Glass" or skin.Material == "Foil") and 0.25 or 0
 	info.Back.Color, info.Back.Material = skin.Back, material
-	local effect
-	if skin.Effect == "Fire" then
-		effect = Instance.new("Fire")
-		effect.Color, effect.SecondaryColor, effect.Size, effect.Heat = skin.Seat, skin.Back, 3, 6
-	elseif skin.Effect == "Sparkles" then
-		effect = Instance.new("Sparkles")
-		effect.SparkleColor = skin.Back
-	elseif skin.Effect == "Glow" then
-		effect = Instance.new("PointLight")
-		effect.Color, effect.Range, effect.Brightness = skin.Seat, 10, 1.5
+	for _, kind in skin.Effects or {} do
+		local effect
+		if kind == "Fire" then
+			effect = Instance.new("Fire")
+			effect.Color, effect.SecondaryColor, effect.Size, effect.Heat = skin.Seat, skin.Back, 3, 6
+		elseif kind == "Sparkles" then
+			effect = Instance.new("Sparkles")
+			effect.SparkleColor = skin.Back
+		elseif kind == "Glow" then
+			effect = Instance.new("PointLight")
+			effect.Color, effect.Range, effect.Brightness = skin.Seat, 10, 1.5
+		elseif kind == "Stars" then
+			-- little twinkling stars drifting up around the chair
+			effect = Instance.new("ParticleEmitter")
+			effect.Color = ColorSequence.new(Color3.new(1, 1, 1), skin.Back)
+			effect.LightEmission = 1
+			effect.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.35), NumberSequenceKeypoint.new(1, 0) })
+			effect.Transparency = NumberSequence.new(0, 0.4)
+			effect.Lifetime = NumberRange.new(1.5, 2.5)
+			effect.Rate = 10
+			effect.Speed = NumberRange.new(0.6, 1.4)
+			effect.SpreadAngle = Vector2.new(180, 180)
+			effect.Rotation = NumberRange.new(0, 360)
+			effect.RotSpeed = NumberRange.new(-90, 90)
+		end
+		if effect then
+			effect.Name = "SkinEffect"
+			effect.Parent = seat
+		end
 	end
-	if effect then
-		effect.Name = "SkinEffect"
-		effect.Parent = seat
+end
+
+-- Animated skins (Tier 3 and a few others) keep fading through their colors while someone sits in them
+local function animateChairs(now)
+	for seat, info in seated do
+		local skin = info.Skin
+		if skin and skin.Cycle then
+			seat.Color = Crates.ColorAt(skin, now)
+			info.Back.Color = Crates.ColorAt(skin, now, 0.5)
+		end
 	end
 end
 
@@ -1059,11 +1087,17 @@ function Lobby.Build(hooks)
 	model.Parent = workspace
 	Leaderboards.Start()
 
-	-- keep the matchmaking tables' signs up to date
+	-- keep the matchmaking tables' signs up to date, and the animated chair skins moving
 	task.spawn(function()
 		while true do
 			pcall(updateStations, hooks)
 			task.wait(1)
+		end
+	end)
+	task.spawn(function()
+		while true do
+			pcall(animateChairs, os.clock())
+			task.wait(0.1)
 		end
 	end)
 end

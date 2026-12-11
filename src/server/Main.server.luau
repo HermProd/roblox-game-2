@@ -1,6 +1,7 @@
 -- MIDDLE WORD server: starts everything and handles every request from players' games.
 -- Players can only ASK for things (guess this word, join that queue); the server decides.
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -14,6 +15,7 @@ local Matchmaking = require(Server.Matchmaking)
 local Lobby = require(Server.Lobby)
 local Leaderboards = require(Server.Leaderboards)
 local Shop = require(Server.Shop)
+local Crates = require(ReplicatedStorage.Shared.Crates)
 
 Dictionary.Load() -- (so the first guess of the day isn't slow)
 
@@ -110,6 +112,86 @@ actions.LeaveQueue = function(player)
 	return { Ok = true }
 end
 actions.BuyCrate = Shop.BuyCrate
+
+-- ===== Admin tools (only for admins; checked here on the server every time) =====
+local function isAdmin(player)
+	if table.find(Config.Admins, player.UserId) or RunService:IsStudio() then
+		return true
+	end
+	if game.CreatorType == Enum.CreatorType.User then
+		return player.UserId == game.CreatorId
+	end
+	local ok, rank = pcall(player.GetRankInGroup, player, game.CreatorId)
+	return ok and rank == 255 -- (a group game: the group's owner)
+end
+local function adminTarget(admin, userId)
+	if not isAdmin(admin) then
+		return nil, "Admins only."
+	end
+	local target = Players:GetPlayerByUserId(tonumber(userId) or 0)
+	if not target or not PlayerData.Get(target) then
+		return nil, "That player isn't in this server."
+	end
+	return target
+end
+actions.AdminPlayers = function(admin)
+	if not isAdmin(admin) then
+		return { Ok = false, Error = "Admins only." }
+	end
+	local list = {}
+	for _, p in Players:GetPlayers() do
+		local data = PlayerData.Get(p)
+		table.insert(list, { UserId = p.UserId, Name = p.Name, DisplayName = p.DisplayName, Coins = data and data.Coins or 0 })
+	end
+	return { Ok = true, Players = list }
+end
+actions.AdminGiveCoins = function(admin, userId, amount)
+	local target, err = adminTarget(admin, userId)
+	if not target then
+		return { Ok = false, Error = err }
+	end
+	amount = math.floor(tonumber(amount) or 0)
+	if amount == 0 or math.abs(amount) > 10000000 then
+		return { Ok = false, Error = "Pick an amount between -10,000,000 and 10,000,000." }
+	end
+	local data = PlayerData.Get(target)
+	data.Coins = math.max(0, data.Coins + amount)
+	PlayerData.Send(target)
+	print("[Middle Word] admin " .. admin.Name .. " gave " .. amount .. " coins to " .. target.Name)
+	if target ~= admin then
+		toast(target, (amount > 0 and ("An admin gave you " .. amount .. " coins!") or ("An admin took " .. -amount .. " coins.")), "good")
+	end
+	return { Ok = true, Coins = data.Coins }
+end
+actions.AdminGiveSkin = function(admin, userId, skinId)
+	local target, err = adminTarget(admin, userId)
+	if not target then
+		return { Ok = false, Error = err }
+	end
+	local data = PlayerData.Get(target)
+	local given = 0
+	if skinId == "ALL" then
+		for id in Crates.Skins do
+			if id ~= Crates.Default and not data.Inventory[id] then
+				data.Inventory[id] = true
+				given += 1
+			end
+		end
+	elseif type(skinId) == "string" and Crates.Skins[skinId] and skinId ~= Crates.Default then
+		if not data.Inventory[skinId] then
+			data.Inventory[skinId] = true
+			given = 1
+		end
+	else
+		return { Ok = false, Error = "That skin doesn't exist." }
+	end
+	PlayerData.Send(target)
+	print("[Middle Word] admin " .. admin.Name .. " gave " .. tostring(skinId) .. " to " .. target.Name)
+	if target ~= admin and given > 0 then
+		toast(target, "An admin gave you " .. (skinId == "ALL" and "every chair skin" or ("the " .. Crates.Skins[skinId].Name .. " chair")) .. "! Check your ITEMS.", "good")
+	end
+	return { Ok = true, Given = given }
+end
 actions.EquipSkin = Shop.Equip
 actions.Practice = startPractice
 actions.Daily = startDaily
@@ -185,6 +267,7 @@ local function nameplate(player, character)
 end
 
 local function onPlayerAdded(player)
+	player:SetAttribute("IsAdmin", isAdmin(player)) -- (shows the ADMIN button; the server still checks every admin action)
 	player.CharacterAdded:Connect(function(character)
 		task.spawn(nameplate, player, character)
 	end)

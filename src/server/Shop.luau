@@ -23,17 +23,17 @@ function Shop.BuyCrate(player, crateId)
 	if not data then
 		return { Ok = false, Error = "Still loading your data..." }
 	end
-	if data.Coins < Crates.Price then
-		return { Ok = false, Error = "You need " .. Crates.Price .. " coins for a crate. Play matches to earn more!" }
+	if data.Coins < crate.Price then
+		return { Ok = false, Error = "You need " .. crate.Price .. " coins for the " .. crate.Name .. ". Play matches to earn more!" }
 	end
-	data.Coins -= Crates.Price
+	data.Coins -= crate.Price
 	local skin = Crates.Roll(crate, rng)
 	local new = not data.Inventory[skin]
 	local refund = 0
 	if new then
 		data.Inventory[skin] = true
 	else
-		refund = Crates.DuplicateRefund
+		refund = crate.Refund
 		data.Coins += refund
 	end
 	PlayerData.Send(player)

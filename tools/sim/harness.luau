@@ -208,6 +208,7 @@ function Players:GetPlayers() local out = {} for _, p in playerList do if p.Pare
 function Players:GetUserThumbnailAsync() return "rbxthumb://x", true end
 function Players:CreateHumanoidModelFromUserId() local m = new("Model", "Statue") new("Humanoid").Parent = m return m end
 function Players:GetNameFromUserIdAsync(id) return "User" .. id end
+function Players:GetPlayerByUserId(id) for _, p in playerList do if p.UserId == id and p.Parent then return p end end return nil end
 function Players:GetPlayerFromCharacter(char) for _, p in playerList do if p.Character == char and char ~= nil then return p end end return nil end
 local DataStoreService = service("DataStoreService")
 local stores = {}

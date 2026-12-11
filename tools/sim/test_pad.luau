@@ -42,7 +42,7 @@ local Server = game:GetService("ServerScriptService").Server
 local Match = SIM.req(Server.Match)
 local Dictionary = SIM.req(Server.Dictionary)
 local m = Match.Of(p1)
-local box = find("TextBox")
+local box = find("TextBox", function(b) return b.Name ~= "AdminAmount" end)
 -- X to type, then the Xbox keyboard closes (enterPressed = false)
 local x = SIM.boundActions.MW_Type
 x(nil, Begin)

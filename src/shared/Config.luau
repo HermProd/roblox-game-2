@@ -76,6 +76,9 @@ local Config = {
 		{ Level = 80, Title = "Walking Thesaurus" },
 		{ Level = 100, Title = "Unbeatable" },
 	},
+	-- Admins (the ADMIN button: give coins and chair skins). The game's owner is always an admin
+	-- (and anyone testing in Roblox Studio). Add more Roblox user IDs here, e.g. { 12345678 }.
+	Admins = {},
 }
 
 function Config.XPForLevel(level)

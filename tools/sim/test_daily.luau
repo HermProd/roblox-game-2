@@ -60,7 +60,7 @@ assert(m, "player not in a match")
 local answer = Dictionary.WordAt(m.Puzzle.Answer)
 print("answer is", answer)
 
-local box = find("TextBox")
+local box = find("TextBox", function(b) return b.Name ~= "AdminAmount" end)
 local function guess(w)
 	box.Text = w
 	box.FocusLost:Fire(true)

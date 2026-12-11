@@ -38,21 +38,27 @@ print("after 1 crate: coins", PlayerData.Get(p1).Coins, "owned", table.concat(ow
 local reel = find("Frame", function(f) return f.Name == "CrateOpening" end)
 print("reel shown:", reel.Visible, "again button:", named("OpenAnother").Visible)
 -- no coins left: refused, no skin
-local r = ask(p1, "BuyCrate", "Red")
+local r = ask(p1, "BuyCrate", "Tier1")
 print("broke:", r.Ok, r.Error)
 print("bad crate:", ask(p1, "BuyCrate", "Diamond").Error)
 
--- lots of crates: coins math adds up (100 each, 25 back for duplicates)
+-- lots of crates: coins math adds up (price each, refund back for duplicates), tier skins come from that tier
 local data = PlayerData.Get(p1)
-data.Coins = 3000
-local dups, news = 0, 0
-for _ = 1, 30 do
-	SIM.advance(0.5)
-	local res = ask(p1, "BuyCrate", "Mystery")
-	assert(res.Ok, res.Error)
-	if res.New then news += 1 else dups += 1 end
+for _, crate in Crates.List do
+	data.Coins = crate.Price * 20
+	local dups, news, wrongTier = 0, 0, 0
+	for _ = 1, 20 do
+		SIM.advance(0.5)
+		local res = ask(p1, "BuyCrate", crate.Id)
+		assert(res.Ok, res.Error)
+		if res.New then news += 1 else dups += 1 end
+		if Crates.Skins[res.Skin].Tier ~= crate.Tier then wrongTier += 1 end
+	end
+	print(crate.Name, crate.Price, ": new", news, "dupes", dups, "coins ok", data.Coins == dups * crate.Refund, "wrong tier", wrongTier)
 end
-print("30 mystery crates: new", news, "dupes", dups, "coins", data.Coins, "expected", 3000 - 3000 + dups * 25)
+SIM.advance(0.5)
+data.Coins = 900
+print("tier 3 with 900 coins:", ask(p1, "BuyCrate", "Tier3").Error)
 
 -- equip
 local some = nil
@@ -76,7 +82,7 @@ print("inventory shows EQUIPPED:", equippedShown)
 local rng = Random.new(5)
 local legend = 0
 for _ = 1, 20000 do
-	if Crates.Skins[Crates.Roll(Crates.ById.Red, rng)].Rarity == "Legendary" then legend += 1 end
+	if Crates.Skins[Crates.Roll(Crates.ById.Tier1, rng)].Rarity == "Legendary" then legend += 1 end
 end
 print("legendary rate %:", legend / 200)
 
@@ -128,4 +134,49 @@ if m then
 	end
 end
 print("2v2 teams follow chair colors:", teamsOk)
+
+-- animated skins: a tier 3 chair keeps changing color while someone sits in it
+for _, p in players do SIM.sit(p, nil) end
+local mm = Match.Of(p1)
+if mm and not mm.Ended then mm:Finish() end
+SIM.advance(15)
+data.Inventory.Galaxy = true
+SIM.advance(0.5)
+ask(p1, "EquipSkin", "Galaxy")
+SIM.sit(p1, chairs[40])
+SIM.advance(0.3)
+local c1 = chairs[40].Color
+SIM.advance(1)
+local c2 = chairs[40].Color
+local hasStars = false
+for _, ch in chairs[40]:GetChildren() do if ch.Name == "SkinEffect" and ch.ClassName == "ParticleEmitter" then hasStars = true end end
+-- (colors are stand-ins in this simulator, so check the color-cycling math with numbers)
+local function num(v) return { v = v, Lerp = function(a, b, t) return a.v + (b.v - a.v) * t end } end
+local fake = { Cycle = { num(0), num(10), num(20) }, Speed = 3 }
+print("cycle math:", Crates.ColorAt(fake, 0), Crates.ColorAt(fake, 0.5), Crates.ColorAt(fake, 1.5), Crates.ColorAt(fake, 0, 0.5))
+print("galaxy chair: stars", hasStars, c1 ~= nil and c2 ~= nil)
+SIM.sit(p1, nil)
+
+-- admin: give coins and skins to someone else
+SIM.advance(1)
+local before = PlayerData.Get(p2).Coins
+print("admin coins:", ask(p1, "AdminGiveCoins", p2.UserId, 5000).Ok, PlayerData.Get(p2).Coins - before)
+SIM.advance(0.5)
+print("admin skin:", ask(p1, "AdminGiveSkin", p2.UserId, "CosmicKing").Ok, PlayerData.Get(p2).Inventory.CosmicKing)
+SIM.advance(0.5)
+local all = ask(p1, "AdminGiveSkin", p2.UserId, "ALL")
+local count = 0 for _ in PlayerData.Get(p2).Inventory do count += 1 end
+print("admin all skins:", all.Ok, all.Given, "now owns", count)
+SIM.advance(0.5)
+print("admin take:", ask(p1, "AdminGiveCoins", p2.UserId, -100000000).Error)
+-- the panel through the screen
+local adminButton = named("AdminButton")
+print("admin button visible:", adminButton and adminButton.Visible)
+adminButton.Activated:Fire()
+SIM.advance(0.5)
+print("admin panel lists players:", #(function() local t = {} for _, d in gui:GetDescendants() do if d.Name == "AdminPlayer" then table.insert(t, d) end end return t end)())
+-- not an admin (outside Studio, not the owner): refused
+game:GetService("RunService").IsStudio = function() return false end
+SIM.advance(1)
+print("non-admin refused:", ask(p2, "AdminGiveCoins", p2.UserId, 100).Error)
 print("errors:", ERRORS or 0)

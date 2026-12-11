@@ -34,6 +34,77 @@ local function coinIcon(parent, position, size)
 	return coin
 end
 
+-- ===== Animation: everything that moves on these screens =====
+local animatedChairs = {} -- { Seat, Back, Skin }
+local spinners = {} -- { Gradient, Speed } (rotating galaxy gradients)
+local twinkles = {} -- { Frame, Phase } (stars)
+local shines = {} -- { Frame, Period } (a shine sweeping across the golden crate)
+local function alive(frame)
+	while frame do
+		if frame == UI.Root then
+			return true
+		end
+		frame = frame.Parent
+	end
+	return false
+end
+local function prune(list, key)
+	for i = #list, 1, -1 do
+		if not alive(list[i][key]) then
+			table.remove(list, i)
+		end
+	end
+end
+task.spawn(function()
+	local frameCount = 0
+	while true do
+		local t = os.clock()
+		for _, a in animatedChairs do
+			a.Seat.BackgroundColor3 = Crates.ColorAt(a.Skin, t)
+			a.Back.BackgroundColor3 = Crates.ColorAt(a.Skin, t, 0.5)
+		end
+		for _, sp in spinners do
+			sp.Gradient.Rotation = (t * sp.Speed) % 360
+		end
+		for _, tw in twinkles do
+			tw.Frame.BackgroundTransparency = 0.5 + 0.5 * math.sin(t * 3 + tw.Phase)
+		end
+		for _, sh in shines do
+			local k = (t % sh.Period) / sh.Period
+			sh.Frame.Position = UDim2.fromScale(-0.4 + k * 1.8, 0)
+		end
+		frameCount += 1
+		if frameCount % 40 == 0 then -- (forget things that were removed, like old reel cards)
+			prune(animatedChairs, "Seat")
+			prune(spinners, "Gradient")
+			prune(twinkles, "Frame")
+			prune(shines, "Frame")
+		end
+		task.wait(0.05)
+	end
+end)
+
+local GALAXY = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(20, 10, 60)),
+	ColorSequenceKeypoint.new(0.35, Color3.fromRGB(110, 40, 200)),
+	ColorSequenceKeypoint.new(0.65, Color3.fromRGB(230, 70, 190)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(40, 110, 240)),
+})
+local function galaxyGradient(parent, speed)
+	local gradient = UI.Make("UIGradient", { Color = GALAXY, Parent = parent })
+	table.insert(spinners, { Gradient = gradient, Speed = speed or 40 })
+	return gradient
+end
+local starRng = Random.new(7)
+local function stars(parent, count)
+	for _ = 1, count do
+		local size = starRng:NextInteger(2, 5)
+		local star = UI.Make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Position = UDim2.new(starRng:NextNumber(0.03, 0.95), 0, starRng:NextNumber(0.03, 0.95), 0), Size = UDim2.fromOffset(size, size), ZIndex = 2, Parent = parent })
+		UI.Corner(star, size)
+		table.insert(twinkles, { Frame = star, Phase = starRng:NextNumber(0, 6.28) })
+	end
+end
+
 -- A little drawing of a chair in a skin's colors
 local function chairIcon(parent, skin)
 	local holder = UI.Make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = parent })
@@ -46,9 +117,13 @@ local function chairIcon(parent, skin)
 	for _, x in { 0.2, 0.72 } do
 		UI.Make("Frame", { BackgroundColor3 = Color3.fromRGB(110, 70, 40), BorderSizePixel = 0, Position = UDim2.fromScale(x, 0.66), Size = UDim2.fromScale(0.08, 0.3), Parent = holder })
 	end
-	if skin.Effect then
-		local shine = text({ Text = skin.Effect == "Fire" and "🔥" or "✨", Position = UDim2.fromScale(0.68, -0.05), Size = UDim2.fromScale(0.35, 0.35), Parent = holder })
-		shine.TextStrokeTransparency = 1
+	if skin.Cycle then
+		table.insert(animatedChairs, { Seat = seat, Back = back, Skin = skin })
+	end
+	local effects = skin.Effects or {}
+	if #effects > 0 then
+		local icon = table.find(effects, "Fire") and "🔥" or table.find(effects, "Stars") and "🌟" or "✨"
+		text({ Text = icon, Position = UDim2.fromScale(0.68, -0.05), Size = UDim2.fromScale(0.35, 0.35), Parent = holder })
 	end
 	return holder
 end
@@ -60,7 +135,12 @@ local function skinCard(parent, skinId, size)
 	local card = UI.Make("Frame", { BackgroundColor3 = CARD, Size = size, Parent = parent })
 	UI.Corner(card, 12)
 	UI.Stroke(card, 4, rarity.Color)
-	UI.Make("UIGradient", { Color = ColorSequence.new(rarity.Color:Lerp(CARD, 0.55), CARD), Rotation = 90, Parent = card })
+	if skin.Tier == 3 then
+		galaxyGradient(card, 30)
+		stars(card, 8)
+	else
+		UI.Make("UIGradient", { Color = ColorSequence.new(rarity.Color:Lerp(CARD, 0.55), CARD), Rotation = 90, Parent = card })
+	end
 	local art = UI.Make("Frame", { BackgroundTransparency = 1, Position = UDim2.fromScale(0.15, 0.06), Size = UDim2.fromScale(0.7, 0.55), Parent = card })
 	chairIcon(art, skin)
 	text({ Text = skin.Name, Position = UDim2.fromScale(0.04, 0.62), Size = UDim2.fromScale(0.92, 0.18), Parent = card })
@@ -123,45 +203,99 @@ local infoLabel = text({
 })
 local function showContents(crate)
 	local chances = Crates.Chances(crate)
-	local parts = {}
-	local seen = {}
+	local byRarity = {}
 	for _, id in crate.Skins do
 		local rarity = Crates.Skins[id].Rarity
-		if not seen[rarity] then
-			seen[rarity] = 0
-		end
-		seen[rarity] += chances[id]
+		byRarity[rarity] = (byRarity[rarity] or 0) + chances[id]
 	end
+	local parts = {}
 	for _, rarity in { "Common", "Rare", "Epic", "Legendary" } do
-		if seen[rarity] then
-			table.insert(parts, rarity .. " " .. (math.floor(seen[rarity] * 1000 + 0.5) / 10) .. "%")
+		if byRarity[rarity] then
+			table.insert(parts, rarity .. " " .. (math.floor(byRarity[rarity] * 1000 + 0.5) / 10) .. "%")
 		end
 	end
 	local names = {}
 	for _, id in crate.Skins do
 		table.insert(names, Crates.Skins[id].Name)
 	end
-	infoLabel.Text = crate.Name .. ":  " .. table.concat(parts, "  ·  ") .. "\n" .. (crate.Mystery and "Any chair from any crate, plus Frosty, Midnight and Galaxy!" or table.concat(names, ", ")) .. "  ·  Duplicates give " .. Crates.DuplicateRefund .. " coins back"
+	infoLabel.Text = crate.Name .. ":  " .. table.concat(parts, "  ·  ") .. "  ·  Duplicates give " .. crate.Refund .. " coins back\n" .. table.concat(names, ", ")
+end
+
+-- The crate pictures: plain wood, shiny gold, then an animated galaxy
+local function crateArt(parent, crate)
+	local box = UI.Make("TextButton", { Text = "", AutoButtonColor = false, ClipsDescendants = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 62), Size = UDim2.fromOffset(118, 118), Selectable = false, ZIndex = 2, Parent = parent })
+	UI.Corner(box, 12)
+	if crate.Tier == 1 then
+		-- a wooden crate with planks and nails
+		box.BackgroundColor3 = Color3.fromRGB(175, 115, 65)
+		UI.Stroke(box, 5, Color3.fromRGB(105, 62, 30))
+		for _, y in { 0.1, 0.9 } do
+			UI.Make("Frame", { BackgroundColor3 = Color3.fromRGB(125, 78, 40), BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, y), Size = UDim2.new(1, 0, 0.14, 0), ZIndex = 2, Parent = box })
+		end
+		UI.Make("Frame", { BackgroundColor3 = Color3.fromRGB(125, 78, 40), BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(130, 14), Rotation = -45, ZIndex = 2, Parent = box })
+		for _, c in { { 0.1, 0.1 }, { 0.9, 0.1 }, { 0.1, 0.9 }, { 0.9, 0.9 } } do
+			local nail = UI.Make("Frame", { BackgroundColor3 = Color3.fromRGB(200, 200, 210), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(c[1], c[2]), Size = UDim2.fromOffset(7, 7), ZIndex = 3, Parent = box })
+			UI.Corner(nail, 4)
+		end
+	elseif crate.Tier == 2 then
+		-- a shiny golden crate with straps, a big ruby and a shine sweeping across it
+		box.BackgroundColor3 = Color3.new(1, 1, 1)
+		UI.Make("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(255, 235, 130), Color3.fromRGB(215, 145, 20)), Rotation = 45, Parent = box })
+		UI.Stroke(box, 5, Color3.fromRGB(255, 245, 190))
+		for _, x in { 0.25, 0.75 } do
+			UI.Make("Frame", { BackgroundColor3 = Color3.fromRGB(170, 105, 15), BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, 0.5), Size = UDim2.new(0.12, 0, 1, 0), ZIndex = 2, Parent = box })
+		end
+		local gem = UI.Make("Frame", { BackgroundColor3 = Color3.fromRGB(230, 30, 70), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(40, 40), Rotation = 45, ZIndex = 3, Parent = box })
+		UI.Corner(gem, 6)
+		UI.Stroke(gem, 3, Color3.fromRGB(255, 240, 200))
+		local shine = UI.Make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.55, BorderSizePixel = 0, Size = UDim2.new(0.18, 0, 1, 0), ZIndex = 4, Parent = box })
+		table.insert(shines, { Frame = shine, Period = 2.2 })
+	else
+		-- a galaxy crate: swirling space colors, twinkling stars, a ringed planet
+		box.BackgroundColor3 = Color3.new(1, 1, 1)
+		galaxyGradient(box, 60)
+		local edge = UI.Stroke(box, 5, Color3.new(1, 1, 1))
+		local edgeGradient = UI.Make("UIGradient", { Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(80, 220, 255)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 90, 230)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(80, 220, 255)),
+		}), Parent = edge })
+		table.insert(spinners, { Gradient = edgeGradient, Speed = 120 })
+		stars(box, 16)
+		local planet = UI.Make("Frame", { BackgroundColor3 = Color3.fromRGB(255, 150, 90), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromOffset(46, 46), ZIndex = 3, Parent = box })
+		UI.Corner(planet, 23)
+		UI.Make("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(255, 220, 140), Color3.fromRGB(230, 70, 120)), Rotation = 60, Parent = planet })
+		local ring = UI.Make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromOffset(82, 22), Rotation = -18, ZIndex = 4, Parent = box })
+		UI.Corner(ring, 11)
+		UI.Stroke(ring, 3, Color3.fromRGB(240, 230, 255))
+	end
+	return box
 end
 
 local firstPurchase = nil
+local TIER_STROKES = { Color3.fromRGB(150, 95, 50), Color3.fromRGB(255, 205, 60), Color3.new(1, 1, 1) }
 for i, crate in Crates.List do
-	local card = UI.Make("Frame", { BackgroundColor3 = CARD, Position = UDim2.fromOffset(12 + (i - 1) * 198, 12), Size = UDim2.fromOffset(186, 248), Parent = pages.Crates })
+	local card = UI.Make("Frame", { BackgroundColor3 = CARD, Position = UDim2.fromOffset(12 + (i - 1) * 266, 12), Size = UDim2.fromOffset(252, 248), Parent = pages.Crates })
 	UI.Corner(card, 14)
-	UI.Stroke(card, 4, crate.Color)
-	text({ Text = crate.Name, Position = UDim2.fromOffset(8, 6), Size = UDim2.new(1, -16, 0, 30), Parent = card })
-	-- the crate: a colored box with a diagonal plank (or a big "?")
-	local box = UI.Make("TextButton", { Text = "", AutoButtonColor = false, BackgroundColor3 = crate.Color, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 42), Size = UDim2.fromOffset(104, 104), Selectable = false, Parent = card })
-	UI.Corner(box, 10)
-	UI.Stroke(box, 5, crate.Dark)
-	for _, y in { 0.12, 0.88 } do
-		UI.Make("Frame", { BackgroundColor3 = crate.Dark, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, y), Size = UDim2.new(1, 0, 0, 5), Parent = box })
+	local stroke = UI.Stroke(card, 4, TIER_STROKES[crate.Tier])
+	if crate.Tier == 2 then
+		UI.Make("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(90, 80, 60), CARD), Rotation = 90, Parent = card })
+	elseif crate.Tier == 3 then
+		card.BackgroundColor3 = Color3.fromRGB(150, 150, 170)
+		galaxyGradient(card, 20)
+		stars(card, 12)
+		local strokeGradient = UI.Make("UIGradient", { Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(80, 220, 255)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 90, 230)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(80, 220, 255)),
+		}), Parent = stroke })
+		table.insert(spinners, { Gradient = strokeGradient, Speed = 90 })
+		local badge = text({ Text = "ANIMATED!", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(90, 20), TextColor3 = Color3.fromRGB(140, 240, 255), ZIndex = 3, Parent = card })
+		badge.Rotation = 8
 	end
-	if crate.Mystery then
-		text({ Text = "?", Size = UDim2.fromScale(1, 1), Parent = box })
-	else
-		UI.Make("Frame", { BackgroundColor3 = crate.Dark, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(120, 12), Rotation = -45, Parent = box })
-	end
+	text({ Text = "TIER " .. crate.Tier, Position = UDim2.fromOffset(8, 6), Size = UDim2.new(1, -16, 0, 20), TextColor3 = TIER_STROKES[crate.Tier], ZIndex = 2, Parent = card })
+	text({ Text = crate.Name, Position = UDim2.fromOffset(8, 26), Size = UDim2.new(1, -16, 0, 30), ZIndex = 2, Parent = card })
+	local box = crateArt(card, crate)
 	box.MouseEnter:Connect(function()
 		showContents(crate)
 	end)
@@ -169,9 +303,10 @@ for i, crate in Crates.List do
 		showContents(crate)
 	end)
 	-- price and button
-	coinIcon(card, UDim2.new(0.5, -48, 0, 156), 30)
-	text({ Text = tostring(Crates.Price), Position = UDim2.new(0.5, -12, 0, 154), Size = UDim2.fromOffset(70, 34), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.Gold, Parent = card })
-	local buy = UI.Button({ Name = i == 1 and "FirstPurchase" or "Purchase", Text = "PURCHASE", Color = C.Green, Position = UDim2.new(0, 10, 1, -54), Size = UDim2.new(1, -20, 0, 44), Parent = card }, function()
+	local priceText = Format.Number(crate.Price)
+	coinIcon(card, UDim2.new(0.5, -54, 0, 186), 26).ZIndex = 2
+	text({ Text = priceText, Position = UDim2.new(0.5, -22, 0, 184), Size = UDim2.fromOffset(90, 30), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.Gold, ZIndex = 2, Parent = card })
+	local buy = UI.Button({ Name = i == 1 and "FirstPurchase" or ("Purchase" .. crate.Tier), Text = "PURCHASE", Color = C.Green, Position = UDim2.new(0, 12, 1, -46), Size = UDim2.new(1, -24, 0, 38), ZIndex = 2, Parent = card }, function()
 		openCrate(crate)
 	end)
 	buy.MouseEnter:Connect(function()
@@ -216,13 +351,13 @@ for order, id in Crates.SortedSkinIds() do
 	local lock = UI.Make("Frame", { BackgroundColor3 = NAVY_DARK, BackgroundTransparency = 0.25, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = card })
 	UI.Corner(lock, 12)
 	text({ Text = "🔒", Position = UDim2.fromScale(0.3, 0.12), Size = UDim2.fromScale(0.4, 0.3), ZIndex = 5, Parent = lock })
-	local from = "Mystery"
+	local from = "?"
 	for _, crate in Crates.List do
-		if not crate.Mystery and table.find(crate.Skins, id) then
+		if table.find(crate.Skins, id) then
 			from = crate.Name
 		end
 	end
-	text({ Text = "Find it in:\n" .. (from == "Mystery" and "Mystery Chairs" or from), Position = UDim2.fromScale(0.06, 0.5), Size = UDim2.fromScale(0.88, 0.3), TextWrapped = true, ZIndex = 5, Parent = lock })
+	text({ Text = "Find it in:\n" .. from, Position = UDim2.fromScale(0.06, 0.5), Size = UDim2.fromScale(0.88, 0.3), TextWrapped = true, ZIndex = 5, Parent = lock })
 	skinButtons[id] = { Card = card, Button = button, Lock = lock }
 	if id == Crates.Default then
 		firstEquip = button
