@@ -1,4 +1,4 @@
--- Hints: Daily only, 50 coins each, start with 100.
+-- Hints: Daily 50 coins each (start with 100), Practice free, none online.
 local got = {}
 CLIENT_EVENTS = setmetatable({}, { __index = function(_, name) return function(player, ...) got[name .. ":" .. player.Name] = table.pack(...) end end })
 SIDE = "server"
@@ -22,13 +22,18 @@ local Match = SIM.req(Server.Match)
 local Dictionary = SIM.req(Server.Dictionary)
 local PlayerData = SIM.req(Server.PlayerData)
 
--- Practice: no hint button, server refuses
+-- Practice: free hints, one press, no coins taken
 ask("Practice", "Easy")
 SIM.advance(0.5)
 btn("GOT IT").Activated:Fire()
 SIM.advance(0.3)
-print("practice hint button visible:", btn("HINT") ~= nil and btn("HINT").Visible)
-print("practice hint:", ask("Hint").Error)
+local free = btn("FREE HINT")
+print("practice free hint button visible:", free ~= nil and free.Visible)
+local before = PlayerData.Get(p1).Coins
+free.Activated:Fire()
+SIM.advance(0.3)
+local r1 = ask("Hint")
+print("practice hints:", r1.Ok, r1.Hint, "coins unchanged:", PlayerData.Get(p1).Coins == before)
 ask("GiveUp") SIM.advance(2) btn("LOBBY").Activated:Fire() SIM.advance(0.5)
 
 -- Daily

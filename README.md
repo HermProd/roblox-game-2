@@ -13,7 +13,7 @@ them; it then replaces the word on its side, closing in on the secret word. Fewe
 - **Lobby**: studded baseplate, mode pads, leaderboards (most wins, today's Daily), Word of the Day, daily login gift, winner's showcase, benches.
 - **Arena**: booths with each player's name, guess count and progress, a standings screen, a start countdown.
 - **Screens**: coins/level/XP bar, PLAY menu, stats, matchmaking banner, the round screen (word cards, "WORDS AWAY", hot/cold, guess history, players panel, timer, give up), results (placements, coins, XP, rating, confetti).
-- **Hints** (Daily only): 50 coins each, shows the next letter of the secret word. Players start with 100 coins.
+- **Hints**: show the next letter of the secret word. Daily Puzzle: 50 coins each (players start with 100). Practice: free. Not in online matches.
 - **Progression**: coins, XP, levels, titles from level (Word Rookie up to Unbeatable), win streaks, Daily streaks, login streaks, 1v1 rating, stats. Everything is saved with DataStores.
 - **Controls**: PC: type and press Enter. Phone: GUESS button. Xbox: Y opens PLAY, X types a guess, B closes menus.
 

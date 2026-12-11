@@ -53,7 +53,7 @@ local Config = {
 		PracticeDailyCap = 10, -- ...for the first 10 each day
 	},
 	StartingCoins = 100, -- new players start with this many coins
-	HintCost = 50, -- coins per hint (Daily Puzzle only). Each hint shows one more letter of the secret word.
+	HintCost = 50, -- coins per hint in the Daily Puzzle (free in Practice, none online). Each hint shows one more letter of the secret word.
 
 	-- Coins for logging in on consecutive days (day 7 and after: the last one)
 	LoginRewards = { 25, 35, 50, 65, 80, 100, 150 },

@@ -378,9 +378,15 @@ end)
 local hintCost = nil
 local hintArmed = false
 local function hintText()
+	local pad = UI.IsGamepad() and "  ·  Y for a hint" or ""
+	if hintCost == 0 then
+		hintButton.Text = "FREE HINT"
+		hintCoins.Text = "Hints are free in Practice" .. pad
+		return
+	end
 	hintButton.Text = hintArmed and ("BUY FOR " .. tostring(hintCost) .. "?") or ("HINT (" .. tostring(hintCost) .. " coins)")
 	local coins = Net.Data and Net.Data.Coins or 0
-	hintCoins.Text = "You have " .. coins .. " coins" .. (UI.IsGamepad() and "  ·  Y for a hint" or "")
+	hintCoins.Text = "You have " .. coins .. " coins" .. pad
 end
 local function showHintPattern(pattern)
 	if pattern then
@@ -393,7 +399,7 @@ local function pressHint()
 	if not current or current.Done or not hintCost then
 		return
 	end
-	if not hintArmed then
+	if not hintArmed and hintCost > 0 then -- (paid hints ask "are you sure?" first; free ones don't)
 		hintArmed = true
 		hintText()
 		task.delay(3, function()

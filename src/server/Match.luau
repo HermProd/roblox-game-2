@@ -120,7 +120,7 @@ function Match.new(mode, players, options)
 			Gone = false,
 			GaveUp = false,
 			SolveTime = nil,
-			Hints = 0, -- letters of the answer bought (Daily only)
+			Hints = 0, -- letters of the answer shown (Daily: bought with coins; Practice: free)
 		}
 		self.States[player] = state
 		active[player] = self
@@ -167,7 +167,7 @@ function Match.new(mode, players, options)
 			Log = restored,
 			Count = state.Round.Count,
 			Hint = self:HintPattern(state),
-			HintCost = self.Daily and Config.HintCost or nil,
+			HintCost = self:HintCost(),
 		})
 	end
 	if self.Arena then
@@ -295,11 +295,22 @@ function Match:HintPattern(state)
 	return table.concat(letters, " ")
 end
 
--- Buy a hint (Daily only): pay coins, see one more letter of the secret word. Never the whole word.
+-- What a hint costs here: coins in the Daily Puzzle, free in Practice, and none in online matches.
+function Match:HintCost()
+	if self.Daily then
+		return Config.HintCost
+	elseif self.Mode == "Practice" then
+		return 0
+	end
+	return nil
+end
+
+-- Get a hint (Daily: pay coins; Practice: free): see one more letter of the secret word. Never the whole word.
 function Match:Hint(player)
 	local state = self.States[player]
-	if not state or self.Ended or not self.Daily then
-		return { Ok = false, Error = "Hints are only for the Daily Puzzle." }
+	local cost = self:HintCost()
+	if not state or self.Ended or not cost then
+		return { Ok = false, Error = "Hints are only for the Daily Puzzle and Practice." }
 	end
 	if state.Round.Solved or state.GaveUp then
 		return { Ok = false, Error = "You're done this round!" }
@@ -308,13 +319,15 @@ function Match:Hint(player)
 		return { Ok = false, Error = "No more hints: you've got every letter but the last!" }
 	end
 	local data = PlayerData.Get(player)
-	if not data or data.Coins < Config.HintCost then
-		return { Ok = false, Error = "You need " .. Config.HintCost .. " coins for a hint." }
+	if not data or data.Coins < cost then
+		return { Ok = false, Error = "You need " .. cost .. " coins for a hint." }
 	end
-	data.Coins -= Config.HintCost
 	state.Hints += 1
-	self:DailyProgress(data).Hints = state.Hints
-	PlayerData.Send(player)
+	if cost > 0 then
+		data.Coins -= cost
+		self:DailyProgress(data).Hints = state.Hints
+		PlayerData.Send(player)
+	end
 	return { Ok = true, Hint = self:HintPattern(state), Hints = state.Hints, Coins = data.Coins }
 end
 
