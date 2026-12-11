@@ -28,3 +28,9 @@ pip install bpy
 python -c "import sys; sys.argv=['x','--','out']; exec(open('tools/blender/build_chairs.py').read())"
 ```
 If a mesh changes size, copy the new numbers from `out/meshes.json` into `MESHES` in `src/server/Lobby.luau`.
+
+## Store crate pictures
+`render_crates.py` renders `assets/crate-tier1.png`, `crate-tier2.png` and `crate-tier3.png` (512x512, see-through background).
+To use them in the Store: in Studio open **View > Asset Manager**, click **Bulk Import**, pick the 3 PNGs,
+then right-click each one > **Copy ID** and paste it into `CrateImages` in `src/shared/Config.luau`
+(like `Tier1 = "rbxassetid://123456"`). Until then the Store draws the crates itself.

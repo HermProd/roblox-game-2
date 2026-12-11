@@ -368,10 +368,23 @@ local function crateArt(parent, crate)
 	return box
 end
 
+-- The crate picture: the Blender render if it's been uploaded (Config.CrateImages), otherwise the drawn crate.
+-- Returns the box (an ImageLabel or the drawn TextButton), 118 x 118, centered in `parent`.
+local function crateVisual(parent, crate)
+	local image = Config.CrateImages and Config.CrateImages[crate.Id]
+	if image and image ~= "" then
+		return UI.Make("ImageLabel", { Image = image, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(118, 118), ScaleType = Enum.ScaleType.Fit, ZIndex = 2, Parent = parent })
+	end
+	local box = crateArt(parent, crate)
+	box.AnchorPoint, box.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+	return box
+end
+local floaters = {} -- { Frame, Glow, Phase } (store crates bobbing, glows pulsing)
+
 local firstPurchase = nil
 local TIER_STROKES = { Color3.fromRGB(150, 95, 50), Color3.fromRGB(255, 205, 60), Color3.new(1, 1, 1) }
 for i, crate in Crates.List do
-	local card = UI.Make("Frame", { BackgroundColor3 = CARD, Position = UDim2.fromOffset(12 + (i - 1) * 266, 12), Size = UDim2.fromOffset(252, 248), Parent = pages.Crates })
+	local card = UI.Make("Frame", { BackgroundColor3 = CARD, Position = UDim2.fromOffset(12 + (i - 1) * 266, 6), Size = UDim2.fromOffset(252, 302), Parent = pages.Crates })
 	UI.Corner(card, 14)
 	local stroke = UI.Stroke(card, 4, TIER_STROKES[crate.Tier])
 	if crate.Tier == 2 then
@@ -391,18 +404,28 @@ for i, crate in Crates.List do
 	end
 	text({ Text = "TIER " .. crate.Tier, Position = UDim2.fromOffset(8, 6), Size = UDim2.new(1, -16, 0, 20), TextColor3 = TIER_STROKES[crate.Tier], ZIndex = 2, Parent = card })
 	text({ Text = crate.Name, Position = UDim2.fromOffset(8, 26), Size = UDim2.new(1, -16, 0, 30), ZIndex = 2, Parent = card })
-	local box = crateArt(card, crate)
-	box.MouseEnter:Connect(function()
+	-- the crate: a soft glow behind it, and it floats gently up and down
+	local glowColor = ({ Color3.fromRGB(255, 190, 110), Color3.fromRGB(255, 220, 80), Color3.fromRGB(200, 120, 255) })[crate.Tier]
+	local glowFrame = UI.Make("Frame", { BackgroundColor3 = glowColor, BackgroundTransparency = 0.5, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 132), Size = UDim2.fromOffset(150, 150), ZIndex = 1, Parent = card })
+	UI.Corner(glowFrame, 75)
+	UI.Make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.7, 0.85), NumberSequenceKeypoint.new(1, 1) }), Parent = glowFrame })
+	local holder = UI.Make("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 132), Size = UDim2.fromOffset(150, 150), ZIndex = 2, Parent = card })
+	local box = crateVisual(holder, crate)
+	UI.Make("UIScale", { Scale = 1.2, Parent = box })
+	table.insert(floaters, { Frame = holder, Glow = glowFrame, Phase = i * 1.3 })
+	local function hover()
 		showContents(crate)
-	end)
-	box.Activated:Connect(function()
-		showContents(crate)
-	end)
-	-- price and button
-	local priceText = Format.Number(crate.Price)
-	coinIcon(card, UDim2.new(0.5, -54, 0, 186), 26).ZIndex = 2
-	text({ Text = priceText, Position = UDim2.new(0.5, -22, 0, 184), Size = UDim2.fromOffset(90, 30), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.Gold, ZIndex = 2, Parent = card })
-	local buy = UI.Button({ Name = i == 1 and "FirstPurchase" or ("Purchase" .. crate.Tier), Text = "PURCHASE", Color = C.Green, Position = UDim2.new(0, 12, 1, -46), Size = UDim2.new(1, -24, 0, 38), ZIndex = 2, Parent = card }, function()
+	end
+	box.MouseEnter:Connect(hover)
+	if box:IsA("GuiButton") then
+		box.Activated:Connect(hover)
+	end
+	-- price (its own row) and the PURCHASE button at the bottom
+	local priceRow = UI.Make("Frame", { BackgroundColor3 = NAVY_DARK, BackgroundTransparency = 0.25, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 214), Size = UDim2.fromOffset(140, 34), ZIndex = 2, Parent = card })
+	UI.Corner(priceRow, 10)
+	coinIcon(priceRow, UDim2.fromOffset(8, 4), 26).ZIndex = 3
+	text({ Text = Format.Number(crate.Price), Position = UDim2.fromOffset(40, 2), Size = UDim2.new(1, -48, 1, -4), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.Gold, ZIndex = 3, Parent = priceRow })
+	local buy = UI.Button({ Name = i == 1 and "FirstPurchase" or ("Purchase" .. crate.Tier), Text = "PURCHASE", Color = C.Green, Position = UDim2.new(0, 12, 1, -48), Size = UDim2.new(1, -24, 0, 40), ZIndex = 2, Parent = card }, function()
 		openCrate(crate)
 	end)
 	buy.MouseEnter:Connect(function()
@@ -416,6 +439,19 @@ for i, crate in Crates.List do
 	end
 end
 showContents(Crates.List[1])
+task.spawn(function()
+	while true do
+		if window.Visible then
+			local t = os.clock()
+			for _, f in floaters do
+				f.Frame.Position = UDim2.new(0.5, 0, 0, 132 + math.sin(t * 2 + f.Phase) * 6)
+				f.Frame.Rotation = math.sin(t * 1.3 + f.Phase) * 3
+				f.Glow.BackgroundTransparency = 0.45 + math.sin(t * 2.5 + f.Phase) * 0.15
+			end
+		end
+		task.wait(0.03)
+	end
+end)
 
 -- ===== Robux page: a big 2x Coins banner, then the VIP pass and the coin packs =====
 -- Pressing a price opens Roblox's own buy window. The server gives the coins/pass once Roblox says you paid.
@@ -785,8 +821,7 @@ openCrate = function(crate)
 	revealHolder:ClearAllChildren()
 
 	-- 1. the crate drops in, then shakes harder and harder
-	local box = crateArt(crateHolder, crate)
-	box.AnchorPoint, box.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+	local box = crateVisual(crateHolder, crate)
 	local boxScale = UI.Make("UIScale", { Scale = 1.8, Parent = box })
 	crateHolder.Position = UDim2.new(0.5, 0, 0.45, -400)
 	UI.Tween(crateHolder, 0.5, { Position = UDim2.fromScale(0.5, 0.45) }, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out)
@@ -826,7 +861,11 @@ openCrate = function(crate)
 			UI.Tween(d, 0.25, { BackgroundTransparency = 1 })
 		end
 	end
-	UI.Tween(box, 0.25, { BackgroundTransparency = 1 })
+	if box:IsA("ImageLabel") then
+		UI.Tween(box, 0.25, { ImageTransparency = 1 })
+	else
+		UI.Tween(box, 0.25, { BackgroundTransparency = 1 })
+	end
 	glow.Visible = false
 	pause(0.3)
 	crateHolder:ClearAllChildren()

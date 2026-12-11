@@ -96,6 +96,15 @@ local Config = {
 		BigWin = "rbxasset://sounds/victory.wav", -- an Epic/Legendary prize
 	},
 
+	-- Store crate pictures (rendered in Blender: assets/crate-tier1/2/3.png). Upload each in Studio
+	-- (View > Asset Manager > Images > Bulk Import, then right-click > Copy ID) and paste it here like
+	-- "rbxassetid://123456". Empty = the drawn crates are used instead.
+	CrateImages = {
+		Tier1 = "",
+		Tier2 = "",
+		Tier3 = "",
+	},
+
 	-- ===== Robux shop (the 💎 ROBUX tab in the Store) =====
 	-- Make each of these on create.roblox.com > your game > Monetization (Developer Products for the coin
 	-- packs, Passes for the passes), then paste its ID number here in place of the 0.

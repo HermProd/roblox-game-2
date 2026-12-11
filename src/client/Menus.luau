@@ -68,23 +68,77 @@ UI.Button({
 }, function()
 	toggle(playMenu)
 end)
--- Shop, Items, Stats and Gift: big tilted icon tiles on the left, name underneath (2 x 2)
+-- Shop, Items, Stats and Daily: big tilted icon tiles on the left (2 x 2), name underneath.
+-- They feel alive: each one gently sways and bobs (out of step with the others), has a glossy shine,
+-- and its icon does a little hop every few seconds. The Daily one wiggles while a reward is waiting.
+local OUTLINE = Color3.fromRGB(20, 14, 35)
 local iconCount = 0
+local tiles = {} -- { Tile, Shadow, Icon, Phase, Wiggle }
 local function iconButton(name, emoji, caption, color, onClick)
 	iconCount += 1
 	local column, row = (iconCount - 1) % 2, (iconCount - 1) // 2
 	local button = UI.Button({ Name = name, Text = "", Color = color, Position = UDim2.fromOffset(16 + column * 94, 202 + row * 100), Size = UDim2.fromOffset(78, 78), Parent = hud }, onClick)
 	button.BackgroundTransparency = 1
 	button:FindFirstChildOfClass("UIStroke"):Destroy()
+	local shadow = UI.Make("Frame", { BackgroundColor3 = OUTLINE, BackgroundTransparency = 0.45, Position = UDim2.fromOffset(8, 0), Size = UDim2.fromOffset(62, 62), Rotation = -8, Parent = button })
+	UI.Corner(shadow, 14)
 	local tile = UI.Make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), Position = UDim2.fromOffset(4, -4), Size = UDim2.fromOffset(62, 62), Rotation = -8, Parent = button })
 	UI.Corner(tile, 14)
-	UI.Stroke(tile, 4, Color3.fromRGB(20, 14, 35))
-	UI.Make("UIGradient", { Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.35), color), Rotation = 90, Parent = tile })
-	UI.Label({ Text = emoji, Position = UDim2.fromScale(0.12, 0.1), Size = UDim2.fromScale(0.76, 0.76), Parent = tile })
+	UI.Stroke(tile, 4, OUTLINE)
+	UI.Make("UIGradient", { Color = ColorSequence.new(color:Lerp(Color3.new(1, 1, 1), 0.4), color:Lerp(Color3.new(0, 0, 0), 0.1)), Rotation = 90, Parent = tile })
+	-- glossy shine on the top half
+	local shine = UI.Make("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.55, BorderSizePixel = 0, Position = UDim2.fromOffset(5, 4), Size = UDim2.new(1, -10, 0.42, 0), Parent = tile })
+	UI.Corner(shine, 10)
+	UI.Make("UIGradient", { Transparency = NumberSequence.new(0.1, 1), Rotation = 90, Parent = shine })
+	local icon = UI.Label({ Text = emoji, Position = UDim2.fromScale(0.12, 0.1), Size = UDim2.fromScale(0.76, 0.76), ZIndex = 2, Parent = tile })
 	local label = UI.Label({ Text = caption, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, -18), Size = UDim2.fromOffset(100, 26), TextColor3 = C.White, Parent = button })
 	UI.TextStroke(label, 3)
-	return button
+	local entry = { Tile = tile, Shadow = shadow, Icon = icon, Phase = iconCount * 1.7, Wiggle = false, Hover = false }
+	button.MouseEnter:Connect(function()
+		entry.Hover = true
+	end)
+	button.MouseLeave:Connect(function()
+		entry.Hover = false
+	end)
+	button.SelectionGained:Connect(function()
+		entry.Hover = true
+	end)
+	button.SelectionLost:Connect(function()
+		entry.Hover = false
+	end)
+	table.insert(tiles, entry)
+	return button, entry
 end
+task.spawn(function()
+	while true do
+		if hud.Visible then
+			local t = os.clock()
+			for _, e in tiles do
+				local sway = math.sin(t * 1.6 + e.Phase) * 3
+				local bob = math.sin(t * 2.1 + e.Phase) * 2
+				if e.Hover then
+					sway, bob = 0, -3 -- straightens up and lifts when you point at it
+				end
+				local rotation = -8 + sway
+				if e.Wiggle then
+					-- a reward is waiting: a quick wiggle every couple of seconds
+					local k = (t + e.Phase) % 2.2
+					if k < 0.5 then
+						rotation += math.sin(k * 40) * 10 * (1 - k / 0.5)
+					end
+				end
+				e.Tile.Rotation = rotation
+				e.Tile.Position = UDim2.fromOffset(4, -4 + bob)
+				e.Shadow.Rotation = rotation
+				-- the icon hops now and then
+				local hop = (t * 0.5 + e.Phase * 0.37) % 4
+				local lift = hop < 0.35 and math.sin(hop / 0.35 * math.pi) * 6 or 0
+				e.Icon.Position = UDim2.new(0.12, 0, 0.1, -lift)
+			end
+		end
+		task.wait(0.03)
+	end
+end)
 local function openShop(tab)
 	playMenu.Visible, statsPanel.Visible = false, false
 	Admin.Close()
@@ -106,7 +160,7 @@ iconButton("StatsIcon", "📊", "Stats", C.Purple, function()
 	Rewards.Close()
 	toggle(statsPanel)
 end)
-local giftButton = iconButton("GiftIcon", "🎁", "Daily", C.Orange, function()
+local giftButton, giftTile = iconButton("GiftIcon", "🎁", "Daily", C.Orange, function()
 	playMenu.Visible, statsPanel.Visible = false, false
 	Shop.Close()
 	Admin.Close()
@@ -287,6 +341,7 @@ local function refresh(p)
 	xpFill.Size = UDim2.fromScale(math.clamp(p.XP / math.max(1, p.XPNeeded), 0, 1), 1)
 	xpText.Text = Format.Number(p.XP) .. " / " .. Format.Number(p.XPNeeded) .. " XP"
 	giftBadge.Visible = p.CanClaimLogin == true
+	giftTile.Wiggle = p.CanClaimLogin == true
 	local values = {
 		["Wins"] = p.Wins,
 		["Losses"] = p.Losses,
