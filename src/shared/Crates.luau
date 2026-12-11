@@ -11,7 +11,7 @@
 -- built from these pieces (Model):
 --   "Hover" = no legs, floats on a spinning ring of light   "Orbit" = glowing orbs circling the chair
 --   "Throne" = tall crowned back and armrests   "Wings" = flapping wings   "Halo" = a spinning halo
---   "Diamond" = a big floating diamond above it
+--   "Diamond" = a big floating diamond above it   "Pod" = an egg-shaped pod chair (only with the Blender meshes)
 --   Seat / Back = colors, Material = material name,
 --   Effects = any of "Glow", "Sparkles", "Fire", "Stars",
 --   Cycle = a list of colors the chair keeps fading through (animated), Speed = seconds per loop.
@@ -49,24 +49,24 @@ Crates.Skins = {
 	Ruby = { Name = "Ruby", Rarity = "Common", Tier = 2, Seat = rgb(220, 20, 60), Back = rgb(255, 120, 150), Material = "Glass", Effects = { "Glow" } },
 	Emerald = { Name = "Emerald", Rarity = "Common", Tier = 2, Seat = rgb(30, 200, 110), Back = rgb(150, 255, 190), Material = "Glass", Effects = { "Glow" } },
 	Sapphire = { Name = "Sapphire", Rarity = "Common", Tier = 2, Seat = rgb(40, 90, 255), Back = rgb(150, 190, 255), Material = "Glass", Effects = { "Glow" } },
-	Golden = { Name = "Golden", Rarity = "Rare", Tier = 2, Seat = rgb(255, 200, 40), Back = rgb(255, 230, 120), Material = "Foil", Effects = { "Glow" } , Cycle = { rgb(255, 200, 40), rgb(255, 245, 170), rgb(230, 150, 20) }, Speed = 2.5 },
-	Chrome = { Name = "Chrome", Rarity = "Rare", Tier = 2, Seat = rgb(200, 205, 215), Back = rgb(120, 125, 140), Material = "Foil" , Cycle = { rgb(200, 205, 215), rgb(250, 252, 255), rgb(140, 150, 170) }, Speed = 3 },
-	Midnight = { Name = "Midnight", Rarity = "Epic", Tier = 2, Seat = rgb(40, 30, 90), Back = rgb(255, 230, 120), Material = "SmoothPlastic", Effects = { "Glow", "Sparkles" } , Cycle = { rgb(40, 30, 90), rgb(80, 50, 160), rgb(20, 20, 60) }, Speed = 4 },
-	Inferno = { Name = "Inferno", Rarity = "Epic", Tier = 2, Seat = rgb(255, 80, 20), Back = rgb(255, 200, 40), Material = "Neon", Effects = { "Fire" } , Cycle = { rgb(255, 80, 20), rgb(255, 170, 30), rgb(200, 30, 10) }, Speed = 1 },
+	Golden = { Name = "Golden", Rarity = "Rare", Tier = 2, Seat = rgb(255, 200, 40), Back = rgb(255, 230, 120), Material = "Foil", Effects = { "Glow" }, Cycle = { rgb(255, 200, 40), rgb(255, 245, 170), rgb(230, 150, 20) }, Speed = 2.5 },
+	Chrome = { Name = "Chrome", Rarity = "Rare", Tier = 2, Seat = rgb(200, 205, 215), Back = rgb(120, 125, 140), Material = "Foil", Cycle = { rgb(200, 205, 215), rgb(250, 252, 255), rgb(140, 150, 170) }, Speed = 3 },
+	Midnight = { Name = "Midnight", Rarity = "Epic", Tier = 2, Seat = rgb(40, 30, 90), Back = rgb(255, 230, 120), Material = "SmoothPlastic", Effects = { "Glow", "Sparkles" }, Cycle = { rgb(40, 30, 90), rgb(80, 50, 160), rgb(20, 20, 60) }, Speed = 4 },
+	Inferno = { Name = "Inferno", Rarity = "Epic", Tier = 2, Seat = rgb(255, 80, 20), Back = rgb(255, 200, 40), Material = "Neon", Effects = { "Fire" }, Cycle = { rgb(255, 80, 20), rgb(255, 170, 30), rgb(200, 30, 10) }, Speed = 1 },
 	SunKing = { Name = "Sun King", Rarity = "Legendary", Tier = 2, Seat = rgb(255, 235, 90), Back = rgb(255, 140, 30), Material = "Neon", Effects = { "Glow", "Sparkles" }, Cycle = { rgb(255, 240, 120), rgb(255, 150, 30) }, Speed = 2 },
 
 	-- Tier 3: Galaxy Crate (every one is animated)
-	Nebula = { Name = "Nebula", Rarity = "Common", Tier = 3, Seat = rgb(150, 70, 230), Back = rgb(255, 110, 200), Material = "Neon", Effects = { "Stars" }, Cycle = { rgb(120, 50, 220), rgb(230, 90, 210), rgb(80, 60, 200) }, Speed = 5 , ModelName = "Hover Chair", Model = { "Hover" } },
-	Aurora = { Name = "Aurora", Rarity = "Common", Tier = 3, Seat = rgb(60, 230, 160), Back = rgb(120, 90, 255), Material = "Neon", Effects = { "Stars" }, Cycle = { rgb(60, 230, 160), rgb(60, 200, 255), rgb(150, 90, 255) }, Speed = 4 , ModelName = "Hover Chair", Model = { "Hover" } },
-	Rainbow = { Name = "Rainbow", Rarity = "Rare", Tier = 3, Seat = RAINBOW[1], Back = RAINBOW[4], Material = "Neon", Effects = { "Sparkles" }, Cycle = RAINBOW, Speed = 3 , ModelName = "Orbit Chair", Model = { "Hover", "Orbit" } },
-	Plasma = { Name = "Plasma", Rarity = "Rare", Tier = 3, Seat = rgb(70, 200, 255), Back = rgb(20, 40, 120), Material = "Neon", Effects = { "Glow", "Stars" }, Cycle = { rgb(40, 120, 255), rgb(140, 240, 255) }, Speed = 1.2 , ModelName = "Orbit Chair", Model = { "Hover", "Orbit" } },
-	Supernova = { Name = "Supernova", Rarity = "Epic", Tier = 3, Seat = rgb(255, 240, 200), Back = rgb(255, 120, 40), Material = "Neon", Effects = { "Glow", "Sparkles", "Stars" }, Cycle = { rgb(255, 255, 230), rgb(255, 190, 60), rgb(255, 90, 40) }, Speed = 2 , ModelName = "Star Throne", Model = { "Hover", "Orbit", "Throne" } },
-	BlackHole = { Name = "Black Hole", Rarity = "Epic", Tier = 3, Seat = rgb(15, 10, 30), Back = rgb(170, 80, 255), Material = "Neon", Effects = { "Stars", "Glow" }, Cycle = { rgb(15, 10, 30), rgb(90, 30, 170) }, Speed = 3 , ModelName = "Star Throne", Model = { "Hover", "Orbit", "Throne" } },
-	Galaxy = { Name = "Galaxy", Rarity = "Legendary", Tier = 3, Seat = rgb(120, 60, 255), Back = rgb(255, 90, 220), Material = "Neon", Effects = { "Stars", "Sparkles", "Glow" }, Cycle = { rgb(40, 20, 120), rgb(120, 60, 255), rgb(255, 90, 220), rgb(60, 160, 255) }, Speed = 4 , ModelName = "Cosmic Throne", Model = { "Hover", "Orbit", "Throne", "Wings", "Halo" } },
-	CosmicKing = { Name = "Cosmic King", Rarity = "Legendary", Tier = 3, Seat = RAINBOW[3], Back = RAINBOW[6], Material = "Neon", Effects = { "Stars", "Sparkles", "Fire" }, Cycle = RAINBOW, Speed = 1.5 , ModelName = "Cosmic Throne", Model = { "Hover", "Orbit", "Throne", "Wings", "Halo" } },
+	Nebula = { Name = "Nebula", Rarity = "Common", Tier = 3, Seat = rgb(150, 70, 230), Back = rgb(255, 110, 200), Material = "Neon", Effects = { "Stars" }, Cycle = { rgb(120, 50, 220), rgb(230, 90, 210), rgb(80, 60, 200) }, Speed = 5, ModelName = "Hover Chair", Model = { "Pod", "Hover" } },
+	Aurora = { Name = "Aurora", Rarity = "Common", Tier = 3, Seat = rgb(60, 230, 160), Back = rgb(120, 90, 255), Material = "Neon", Effects = { "Stars" }, Cycle = { rgb(60, 230, 160), rgb(60, 200, 255), rgb(150, 90, 255) }, Speed = 4, ModelName = "Hover Chair", Model = { "Pod", "Hover" } },
+	Rainbow = { Name = "Rainbow", Rarity = "Rare", Tier = 3, Seat = RAINBOW[1], Back = RAINBOW[4], Material = "Neon", Effects = { "Sparkles" }, Cycle = RAINBOW, Speed = 3, ModelName = "Orbit Chair", Model = { "Pod", "Hover", "Orbit" } },
+	Plasma = { Name = "Plasma", Rarity = "Rare", Tier = 3, Seat = rgb(70, 200, 255), Back = rgb(20, 40, 120), Material = "Neon", Effects = { "Glow", "Stars" }, Cycle = { rgb(40, 120, 255), rgb(140, 240, 255) }, Speed = 1.2, ModelName = "Orbit Chair", Model = { "Pod", "Hover", "Orbit" } },
+	Supernova = { Name = "Supernova", Rarity = "Epic", Tier = 3, Seat = rgb(255, 240, 200), Back = rgb(255, 120, 40), Material = "Neon", Effects = { "Glow", "Sparkles", "Stars" }, Cycle = { rgb(255, 255, 230), rgb(255, 190, 60), rgb(255, 90, 40) }, Speed = 2, ModelName = "Star Throne", Model = { "Hover", "Orbit", "Throne" } },
+	BlackHole = { Name = "Black Hole", Rarity = "Epic", Tier = 3, Seat = rgb(15, 10, 30), Back = rgb(170, 80, 255), Material = "Neon", Effects = { "Stars", "Glow" }, Cycle = { rgb(15, 10, 30), rgb(90, 30, 170) }, Speed = 3, ModelName = "Star Throne", Model = { "Hover", "Orbit", "Throne" } },
+	Galaxy = { Name = "Galaxy", Rarity = "Legendary", Tier = 3, Seat = rgb(120, 60, 255), Back = rgb(255, 90, 220), Material = "Neon", Effects = { "Stars", "Sparkles", "Glow" }, Cycle = { rgb(40, 20, 120), rgb(120, 60, 255), rgb(255, 90, 220), rgb(60, 160, 255) }, Speed = 4, ModelName = "Cosmic Throne", Model = { "Hover", "Orbit", "Throne", "Wings", "Halo" } },
+	CosmicKing = { Name = "Cosmic King", Rarity = "Legendary", Tier = 3, Seat = RAINBOW[3], Back = RAINBOW[6], Material = "Neon", Effects = { "Stars", "Sparkles", "Fire" }, Cycle = RAINBOW, Speed = 1.5, ModelName = "Cosmic Throne", Model = { "Hover", "Orbit", "Throne", "Wings", "Halo" } },
 
 	-- VIP pass only (Pass = which game pass gives it)
-	DiamondVIP = { Name = "Diamond VIP", Rarity = "VIP", Tier = 4, Pass = "VIP", Seat = rgb(170, 240, 255), Back = rgb(255, 215, 60), Material = "Glass", Effects = { "Glow", "Sparkles", "Stars" }, Cycle = { rgb(150, 235, 255), rgb(255, 255, 255), rgb(255, 215, 60), rgb(110, 180, 255) }, Speed = 2.5 , ModelName = "Royal Throne", Model = { "Hover", "Orbit", "Throne", "Diamond" } },
+	DiamondVIP = { Name = "Diamond VIP", Rarity = "VIP", Tier = 4, Pass = "VIP", Seat = rgb(170, 240, 255), Back = rgb(255, 215, 60), Material = "Glass", Effects = { "Glow", "Sparkles", "Stars" }, Cycle = { rgb(150, 235, 255), rgb(255, 255, 255), rgb(255, 215, 60), rgb(110, 180, 255) }, Speed = 2.5, ModelName = "Royal Throne", Model = { "Hover", "Orbit", "Throne", "Diamond" } },
 }
 
 -- In the order they show in the Store. Refund = coins back for a skin you already have.

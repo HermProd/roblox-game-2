@@ -437,6 +437,115 @@ local function decoPart(holder, info, seat, props)
 end
 
 local GOLD_TRIM = Color3.fromRGB(255, 215, 70)
+
+-- Smooth Blender-made meshes for the fancy chairs (see tools/blender/README.md). Once ChairMeshes.fbx is
+-- imported into Studio and the model is put in ReplicatedStorage as "ChairMeshes", these are used;
+-- until then the chairs are built from parts (the code below works either way).
+-- Each mesh's center and size in the chair's space (from tools/blender/meshes.json).
+local MESHES = {
+	PodShell = { Center = Vector3.new(0, 1.201, 0.364), Size = Vector3.new(3.455, 4.291, 2.73) },
+	PodCushion = { Center = Vector3.new(0, 1.246, 0.08), Size = Vector3.new(2.493, 2.684, 2.753) },
+	ThroneBody = { Center = Vector3.new(0, 2.064, 0.051), Size = Vector3.new(3.694, 5.673, 2.996) },
+	ThroneTrim = { Center = Vector3.new(0, 3.195, 0.06), Size = Vector3.new(3.36, 5.89, 3.22) },
+	Wing = { Center = Vector3.new(1.528, 0.887, 0), Size = Vector3.new(3.596, 2.175, 0.35) }, -- (center measured from the wing's root)
+	Halo = { Center = Vector3.new(0, 0, 0), Size = Vector3.new(2.58, 0.28, 2.58) },
+	HoverRing = { Center = Vector3.new(0, 0, 0), Size = Vector3.new(3.6, 0.28, 3.46) },
+	Diamond = { Center = Vector3.new(0, -0.225, 0), Size = Vector3.new(1.24, 1.05, 1.24) },
+}
+local function meshTemplate(name)
+	local folder = ReplicatedStorage:FindFirstChild("ChairMeshes")
+	local found = folder and folder:FindFirstChild(name, true)
+	return found and found:IsA("MeshPart") and found or nil
+end
+local function hasMeshes(...)
+	for _, name in { ... } do
+		if not meshTemplate(name) then
+			return false
+		end
+	end
+	return true
+end
+-- a copy of a mesh, placed by its center (At = where the mesh's own origin point goes, in chair space)
+local function meshPart(holder, info, seat, name, props)
+	local template = meshTemplate(name)
+	local spec = MESHES[name]
+	local p = template:Clone()
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, true
+	p.Size = spec.Size
+	p.Material = props.Material or Enum.Material.SmoothPlastic
+	p.Reflectance = props.Reflectance or 0
+	p.Transparency = props.Transparency or 0
+	p.Name = name
+	for _, child in p:GetChildren() do
+		if child:IsA("SurfaceAppearance") or child:IsA("Decal") then
+			child:Destroy()
+		end
+	end
+	local at = props.At or CFrame.new()
+	p.CFrame = seat.CFrame * at * CFrame.new(spec.Center)
+	p.Parent = holder
+	table.insert(info.Deco, { Part = p, Tint = props.Tint or 0, Fixed = props.Color })
+	if props.Color then
+		p.Color = props.Color
+	end
+	if props.Move then
+		local move = props.Move
+		table.insert(info.Movers, { Part = p, Move = function(t)
+			return move(t) * CFrame.new(spec.Center)
+		end })
+	end
+	return p
+end
+-- the chair's own seat and back disappear under a full mesh chair (you still sit in the same seat)
+local function hideChair(info, seat)
+	seat.Transparency = 1
+	info.Back.Transparency = 1
+	if info.Legs then
+		info.Legs.Transparency = 1
+	end
+end
+
+local MESH_BUILDERS = {
+	-- an egg-shaped pod chair (Hover and Orbit chairs)
+	Pod = function(mesh, _, hide)
+		mesh("PodShell", { Tint = 0, Reflectance = 0.15 })
+		mesh("PodCushion", { Tint = 0.5, SkinMaterial = true })
+		hide()
+	end,
+	Hover = function(mesh, add)
+		mesh("HoverRing", { Material = Enum.Material.Neon, Tint = 0.5, Move = function(t)
+			return CFrame.new(0, -1.15, 0) * CFrame.Angles(0, t * 1.5, 0)
+		end })
+		add({ Shape = Enum.PartType.Cylinder, Size = Vector3.new(0.1, 3, 3), At = CFrame.new(0, -1.2, 0) * CFrame.Angles(0, 0, math.pi / 2), Transparency = 0.6 })
+	end,
+	Throne = function(mesh, _, hide)
+		mesh("ThroneBody", { Tint = 0.5, Reflectance = 0.1, SkinMaterial = true })
+		mesh("ThroneTrim", { Material = Enum.Material.Foil, Color = GOLD_TRIM, Reflectance = 0.2 })
+		hide()
+	end,
+	Wings = function(mesh)
+		for _, side in { -1, 1 } do
+			mesh("Wing", { Material = Enum.Material.Neon, Tint = 0.5, Move = function(t)
+				local flap = math.sin(t * 2.2) * math.rad(10)
+				-- the right wing spreads to +x; the left one is the same wing turned around
+				local turn = side == 1 and CFrame.new() or CFrame.Angles(0, math.pi, 0)
+				return CFrame.new(side * 1.2, 2.8, 1.75) * turn * CFrame.Angles(0, math.rad(-15), flap)
+			end })
+		end
+	end,
+	Halo = function(mesh)
+		mesh("Halo", { Material = Enum.Material.Neon, Color = GOLD_TRIM, Move = function(t)
+			return CFrame.new(0, 6.7, 1.1) * CFrame.Angles(0, t * 1.2, 0)
+		end })
+	end,
+	Diamond = function(mesh)
+		mesh("Diamond", { Material = Enum.Material.Glass, Color = Color3.fromRGB(150, 235, 255), Transparency = 0.1, Reflectance = 0.3, Move = function(t)
+			return CFrame.new(0, 7.2 + math.sin(t * 2) * 0.25, 1.2) * CFrame.Angles(0, t * 1.5, 0)
+		end })
+	end,
+}
+local MESHES_FOR = { Pod = { "PodShell", "PodCushion" }, Hover = { "HoverRing" }, Throne = { "ThroneBody", "ThroneTrim" }, Wings = { "Wing" }, Halo = { "Halo" }, Diamond = { "Diamond" } }
+
 local MODEL_BUILDERS = {
 	-- no legs: floats on a ring of light spinning under the seat
 	Hover = function(add)
@@ -505,6 +614,8 @@ local MODEL_BUILDERS = {
 
 local function buildModel(seat, info, skin)
 	info.Deco, info.Movers = {}, {}
+	seat.Transparency = 0
+	info.Back.Transparency = 0
 	if info.Legs then
 		info.Legs.Transparency = 0
 	end
@@ -516,8 +627,21 @@ local function buildModel(seat, info, skin)
 	local function add(props)
 		return decoPart(holder, info, seat, props)
 	end
+	local skinMaterial = Enum.Material[skin.Material] or Enum.Material.SmoothPlastic
+	local function mesh(name, props)
+		if props.SkinMaterial then
+			props.Material = skinMaterial
+		end
+		return meshPart(holder, info, seat, name, props)
+	end
+	local function hide()
+		hideChair(info, seat)
+	end
 	for _, piece in skin.Model do
-		if MODEL_BUILDERS[piece] then
+		-- the Blender mesh version if it's been imported, otherwise the parts version
+		if MESH_BUILDERS[piece] and hasMeshes(table.unpack(MESHES_FOR[piece])) then
+			MESH_BUILDERS[piece](mesh, add, hide)
+		elseif MODEL_BUILDERS[piece] then
 			MODEL_BUILDERS[piece](add)
 		end
 	end

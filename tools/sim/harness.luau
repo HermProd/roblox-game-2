@@ -392,4 +392,4 @@ local function newPlayer(id, name)
 	return p
 end
 
-SIM = { advance = advance, runScript = runScript, newPlayer = newPlayer, sit = sit, Players = Players, ReplicatedStorage = ReplicatedStorage, LOG = LOG, stores = stores, CLIENT_ROOT = CLIENT_ROOT, scripts = scripts, makeEnv = makeEnv, req = req, boundActions = boundActions, now = function() return now end, workspace = workspace, setNow = function(t) now = t end }
+SIM = { newInstance = newInstance, advance = advance, runScript = runScript, newPlayer = newPlayer, sit = sit, Players = Players, ReplicatedStorage = ReplicatedStorage, LOG = LOG, stores = stores, CLIENT_ROOT = CLIENT_ROOT, scripts = scripts, makeEnv = makeEnv, req = req, boundActions = boundActions, now = function() return now end, workspace = workspace, setNow = function(t) now = t end }
