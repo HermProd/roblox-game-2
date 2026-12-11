@@ -1,18 +1,37 @@
-# roblox-game-2
+# MIDDLE WORD (roblox-game-2)
 
-A Roblox game made with Rojo.
+A Roblox word game made with Rojo. Two words are shown, and a secret word sits between them in the dictionary.
+Every guess tells you how many dictionary words away you are ("1,204 WORDS AWAY"), never whether you're above or below.
+Your guess replaces whichever shown word is closer to it. Fewest guesses wins; ties go to the faster time.
+
+## What's in the game right now
+
+- **Dictionary**: 111,402 English words (SCOWL), kept on the server only. Answers come from about 11,700 common words.
+- **Modes**: 1v1 Duel (ranked), 2v2 Teams, Free For All (2-8 players), Practice (Easy/Normal/Hard), Daily Puzzle (same for everyone, once a day, with streaks and a share button).
+- **Lobby**: studded baseplate, mode pads, leaderboards (most wins, today's Daily), Word of the Day, daily login gift, winner's showcase, benches.
+- **Arena**: booths with each player's name, guess count and progress, a standings screen, a start countdown.
+- **Screens**: coins/level/XP bar, PLAY menu, stats, matchmaking banner, the round screen (word cards, "WORDS AWAY", hot/cold, guess history, players panel, timer, give up), results (placements, coins, XP, rating, confetti).
+- **Progression**: coins, XP, levels, titles from level (Word Rookie up to Unbeatable), win streaks, Daily streaks, login streaks, 1v1 rating, stats. Everything is saved with DataStores.
+- **Controls**: PC: type and press Enter. Phone: GUESS button. Xbox: Y opens PLAY, X types a guess, B closes menus.
+
+## Not built yet (planned)
+
+Crates, shop, inventory and cosmetics (chairs, trails, name colors, emotes, pets); private matches and friend challenges;
+missions and achievements; spectating; trading; prestige; events; more leaderboards (streak, level, average guesses, rating); sounds.
 
 ## Folders
 
 | Folder | Goes into (in Studio) | What it's for |
 |---|---|---|
-| `src/shared` | ReplicatedStorage > Shared | Settings and code both sides use |
+| `src/shared` | ReplicatedStorage > Shared | Settings (`Config.luau`) and code both sides use |
 | `src/server` | ServerScriptService > Server | Server scripts (`Main.server.luau` starts them) |
-| `src/client` | StarterPlayer > StarterPlayerScripts > Client | Player-side scripts (`Main.client.luau` starts them) |
+| `src/client` | StarterPlayer > StarterPlayerScripts > Client | Player-side screens (`Main.client.luau` starts them) |
+| `tools` | (not in the game) | `build_dictionary.py` makes the word lists from SCOWL |
 
 ## Working on it
 
 1. Put `rojo.exe` in this folder (copy it from the Roll a Rock folder). It's ignored by Git.
 2. Run `.\rojo.exe serve`, then click **Connect** in the Rojo plugin in Studio.
 3. Get new changes with `git pull`.
-4. Publish with File > Publish to Roblox.
+4. In Studio: Game Settings > Security > turn on **Enable Studio Access to API Services** so saving and leaderboards work.
+5. Publish with File > Publish to Roblox.

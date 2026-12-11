@@ -1,6 +1,247 @@
--- Starts everything on the server.
+-- MIDDLE WORD server: starts everything and handles every request from players' games.
+-- Players can only ASK for things (guess this word, join that queue); the server decides.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Server = script.Parent
+local Dictionary = require(Server.Dictionary)
+local Puzzle = require(Server.Puzzle)
+local PlayerData = require(Server.PlayerData)
+local Remotes = require(Server.Remotes)
+local Match = require(Server.Match)
+local Matchmaking = require(Server.Matchmaking)
+local Lobby = require(Server.Lobby)
+local Leaderboards = require(Server.Leaderboards)
+
+Dictionary.Load() -- (so the first guess of the day isn't slow)
+
+local function toast(player, text, kind)
+	Remotes.Toast:FireClient(player, text, kind)
+end
+
+local function busy(player)
+	if Match.Of(player) then
+		return "Finish your current round first!"
+	end
+	return nil
+end
+
+local function startPractice(player, difficulty)
+	if not Config.Difficulty[difficulty] then
+		difficulty = "Normal"
+	end
+	local reason = busy(player)
+	if reason then
+		return { Ok = false, Error = reason }
+	end
+	Matchmaking.Leave(player)
+	Match.new("Practice", { player }, { Difficulty = difficulty })
+	return { Ok = true }
+end
+
+local function startDaily(player)
+	local data = PlayerData.Get(player)
+	if not data then
+		return { Ok = false, Error = "Still loading your data..." }
+	end
+	local day = Puzzle.Today()
+	if data.Daily.Today and data.Daily.Today.Day == day then
+		return { Ok = false, Error = "You've already played today's Daily Puzzle! A new one comes at midnight UTC.", Done = data.Daily.Today }
+	end
+	local reason = busy(player)
+	if reason then
+		return { Ok = false, Error = reason }
+	end
+	Matchmaking.Leave(player)
+	local restore = nil
+	if data.Daily.InProgress and data.Daily.InProgress.Day == day then
+		restore = data.Daily.InProgress
+	else
+		data.Daily.InProgress = nil
+	end
+	Match.new("Daily", { player }, { Seed = Puzzle.DailySeed(day), Difficulty = "Normal", Daily = day, Restore = restore })
+	return { Ok = true }
+end
+
+local function claimLogin(player)
+	local ok, coins = PlayerData.ClaimLogin(player)
+	if ok then
+		local data = PlayerData.Get(player)
+		Remotes.Announce:FireClient(player, "DAILY REWARD!", "+" .. coins .. " coins  ·  Day " .. data.Login.Streak .. " streak")
+		return { Ok = true, Coins = coins }
+	end
+	toast(player, "You already claimed today's reward. Come back tomorrow!", "info")
+	return { Ok = false }
+end
+
+-- Every request from a player goes through here
+local actions = {}
+actions.Guess = function(player, text)
+	local match = Match.Of(player)
+	if not match then
+		return { Ok = false, Error = "You're not in a round." }
+	end
+	return match:Guess(player, text)
+end
+actions.GiveUp = function(player)
+	local match = Match.Of(player)
+	return { Ok = match ~= nil and match:GiveUp(player) }
+end
+actions.Queue = function(player, mode)
+	local ok, err = Matchmaking.Join(player, mode)
+	return { Ok = ok, Error = err }
+end
+actions.LeaveQueue = function(player)
+	Matchmaking.Leave(player)
+	return { Ok = true }
+end
+actions.Practice = startPractice
+actions.Daily = startDaily
+actions.ClaimLogin = claimLogin
+actions.Profile = function(player)
+	PlayerData.Send(player)
+	return { Ok = true }
+end
+
+local lastRequests = {} -- [player] = { count, windowStart } (simple spam limit)
+Remotes.Request.OnServerInvoke = function(player, action, ...)
+	local now = os.clock()
+	local window = lastRequests[player]
+	if not window or now - window[2] > 1 then
+		window = { 0, now }
+		lastRequests[player] = window
+	end
+	window[1] += 1
+	if window[1] > 12 then
+		return { Ok = false, Error = "Slow down a little!" }
+	end
+	local handler = type(action) == "string" and actions[action]
+	if not handler or not PlayerData.Get(player) then
+		return { Ok = false, Error = "Not ready yet." }
+	end
+	local ok, result = pcall(handler, player, ...)
+	if not ok then
+		warn("[Middle Word] " .. tostring(action) .. " failed:", result)
+		return { Ok = false, Error = "Something went wrong, try again." }
+	end
+	return result
+end
+
+-- Name, level and title over everyone's head
+local function nameplate(player, character)
+	local head = character:WaitForChild("Head", 10)
+	local humanoid = character:WaitForChild("Humanoid", 10)
+	if not head or not humanoid then
+		return
+	end
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Nameplate"
+	gui.Size = UDim2.fromOffset(220, 56)
+	gui.StudsOffset = Vector3.new(0, 2.6, 0)
+	gui.MaxDistance = 90
+	gui.Parent = head
+	local function line(y, height, color)
+		local l = Instance.new("TextLabel")
+		l.BackgroundTransparency = 1
+		l.Size = UDim2.new(1, 0, height, 0)
+		l.Position = UDim2.fromScale(0, y)
+		l.Font = Enum.Font.FredokaOne
+		l.TextScaled = true
+		l.TextColor3 = color
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness = 2
+		stroke.Color = Color3.fromRGB(35, 30, 55)
+		stroke.Parent = l
+		l.Parent = gui
+		return l
+	end
+	local name = line(0, 0.55, Color3.new(1, 1, 1))
+	local info = line(0.56, 0.42, Color3.fromRGB(255, 215, 80))
+	local function update()
+		name.Text = player.DisplayName
+		local level = player:GetAttribute("Level")
+		info.Text = level and ("Lv " .. level .. "  ·  " .. (player:GetAttribute("Title") or "")) or ""
+	end
+	update()
+	player:GetAttributeChangedSignal("Level"):Connect(update)
+	player:GetAttributeChangedSignal("Title"):Connect(update)
+end
+
+local function onPlayerAdded(player)
+	player.CharacterAdded:Connect(function(character)
+		task.spawn(nameplate, player, character)
+	end)
+	if player.Character then
+		task.spawn(nameplate, player, player.Character)
+	end
+	PlayerData.Load(player)
+end
+
+Lobby.Build({
+	Queue = function(player, mode)
+		local ok, err = Matchmaking.Join(player, mode)
+		if not ok then
+			toast(player, err, "error")
+		end
+	end,
+	Practice = function(player)
+		local result = startPractice(player, "Normal")
+		if not result.Ok then
+			toast(player, result.Error, "error")
+		end
+	end,
+	Daily = function(player)
+		local result = startDaily(player)
+		if not result.Ok then
+			toast(player, result.Error, "info")
+		end
+	end,
+	ClaimLogin = claimLogin,
+})
+
+Match.SetHooks({
+	OnWin = Leaderboards.RecordWin,
+	OnDaily = Leaderboards.RecordDaily,
+	OnWinner = function(info)
+		Lobby.SetWinner(info)
+		local winner = info.Winners[1]
+		local names = {}
+		for _, w in info.Winners do
+			table.insert(names, w.Name)
+		end
+		for _, player in Players:GetPlayers() do
+			toast(player, table.concat(names, " & ") .. " won " .. info.Mode .. " in " .. winner.Guesses .. " guesses!", "gold")
+		end
+	end,
+	Lobby = Lobby.SendToLobby,
+})
+
+Matchmaking.Start()
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, player in Players:GetPlayers() do
+	task.spawn(onPlayerAdded, player)
+end
+Players.PlayerRemoving:Connect(function(player)
+	Matchmaking.Leave(player)
+	local match = Match.Of(player)
+	if match then
+		match:PlayerLeft(player) -- (counts as a loss in a match; the Daily keeps their guesses)
+	end
+	lastRequests[player] = nil
+	PlayerData.SaveAndRelease(player)
+end)
+game:BindToClose(PlayerData.SaveAll)
+
+-- autosave every 2 minutes
+task.spawn(function()
+	while true do
+		task.wait(120)
+		for _, player in Players:GetPlayers() do
+			task.spawn(PlayerData.Save, player)
+		end
+	end
+end)
 
 print(Config.GameName .. ": server started")

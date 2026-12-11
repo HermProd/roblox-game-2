@@ -1,0 +1,232 @@
+-- Loads and saves each player's progress: coins, XP and level, match stats, ranked rating,
+-- Daily Puzzle record, login streak. Only the server changes any of it.
+local DataStoreService = game:GetService("DataStoreService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require(ReplicatedStorage.Shared.Config)
+local Remotes = require(script.Parent.Remotes)
+
+local PlayerData = {}
+
+local store = nil
+pcall(function()
+	store = DataStoreService:GetDataStore(Config.SaveKey)
+end)
+
+local profiles = {} -- [player] = data
+local canSave = {} -- [player] = true once their save loaded fine (never overwrite a save we couldn't read)
+local warned = false
+
+local function today()
+	return os.time() // 86400
+end
+
+local function newData()
+	return {
+		Coins = 100,
+		XP = 0, -- XP into the current level
+		Level = 1,
+		Wins = 0,
+		Losses = 0,
+		Games = 0,
+		WinStreak = 0,
+		BestStreak = 0,
+		WinGuesses = 0, -- total guesses in all your wins (for the average)
+		BestGuesses = 0, -- fewest guesses you've ever solved a match puzzle in (0 = none yet)
+		Solves = 0, -- every puzzle you've solved, all modes
+		Rating = Config.StartRating,
+		Daily = { LastDay = -1, Streak = 0, Best = 0, Wins = 0, Today = nil, InProgress = nil },
+		Login = { LastDay = -1, Streak = 0, Claimed = -1 },
+		Practice = { Day = -1, Rewarded = 0 },
+		Inventory = {},
+		Equipped = {},
+	}
+end
+
+-- Fills in anything missing or broken (old saves, bad data)
+local function normalize(data)
+	local fresh = newData()
+	if type(data) ~= "table" then
+		return fresh
+	end
+	for key, value in fresh do
+		if type(data[key]) ~= type(value) then
+			data[key] = value
+		end
+	end
+	for _, key in { "Daily", "Login", "Practice" } do
+		for k, v in fresh[key] do
+			if type(data[key][k]) ~= type(v) and v ~= nil then
+				data[key][k] = v
+			end
+		end
+	end
+	data.Level = math.max(1, math.floor(data.Level))
+	data.Coins = math.max(0, math.floor(data.Coins))
+	return data
+end
+
+local function save(player)
+	local data = profiles[player]
+	if not data or not canSave[player] or not store then
+		return false
+	end
+	local ok, err = pcall(function()
+		store:UpdateAsync("u_" .. player.UserId, function()
+			return data
+		end)
+	end)
+	if not ok then
+		warn("[Middle Word] Could not save " .. player.Name .. ": " .. tostring(err))
+	end
+	return ok
+end
+
+function PlayerData.Load(player)
+	local data, loadedOk = nil, false
+	if store then
+		local ok, result = pcall(function()
+			return store:GetAsync("u_" .. player.UserId)
+		end)
+		if ok then
+			data, loadedOk = result, true
+		end
+	end
+	if not loadedOk and not warned then
+		warned = true
+		warn("[Middle Word] Saving is OFF (Studio without API access). Turn on Game Settings > Security > Enable Studio Access to API Services.")
+	end
+	if not player.Parent then
+		return
+	end
+	profiles[player] = normalize(data)
+	canSave[player] = loadedOk
+	PlayerData.Send(player)
+end
+
+function PlayerData.Get(player)
+	return profiles[player]
+end
+
+function PlayerData.WaitFor(player)
+	local waited = 0
+	while not profiles[player] and player.Parent and waited < 20 do
+		waited += task.wait(0.2)
+	end
+	return profiles[player]
+end
+
+function PlayerData.Save(player)
+	return save(player)
+end
+
+function PlayerData.SaveAndRelease(player)
+	save(player)
+	profiles[player] = nil
+	canSave[player] = nil
+end
+
+function PlayerData.SaveAll()
+	local pending = 0
+	for player in profiles do
+		pending += 1
+		task.spawn(function()
+			save(player)
+			pending -= 1
+		end)
+	end
+	local started = os.clock()
+	while pending > 0 and os.clock() - started < 25 do
+		task.wait(0.1)
+	end
+end
+
+function PlayerData.Title(data)
+	return Config.TitleForLevel(data.Level)
+end
+
+-- What the player's own screen shows (never anything secret)
+function PlayerData.Send(player)
+	local data = profiles[player]
+	if not data then
+		return
+	end
+	local day = today()
+	local wins = data.Wins
+	Remotes.Profile:FireClient(player, {
+		Coins = data.Coins,
+		Level = data.Level,
+		XP = data.XP,
+		XPNeeded = Config.XPForLevel(data.Level),
+		Title = PlayerData.Title(data),
+		Wins = wins,
+		Losses = data.Losses,
+		Games = data.Games,
+		WinStreak = data.WinStreak,
+		BestStreak = data.BestStreak,
+		AverageGuesses = wins > 0 and math.floor(data.WinGuesses / wins * 10 + 0.5) / 10 or 0,
+		BestGuesses = data.BestGuesses,
+		Solves = data.Solves,
+		Rating = data.Rating,
+		DailyStreak = (data.Daily.LastDay >= day - 1) and data.Daily.Streak or 0,
+		DailyBest = data.Daily.Best,
+		DailyWins = data.Daily.Wins,
+		DailyDone = data.Daily.Today ~= nil and data.Daily.Today.Day == day,
+		DailyToday = data.Daily.Today ~= nil and data.Daily.Today.Day == day and data.Daily.Today or nil,
+		LoginStreak = data.Login.Streak,
+		CanClaimLogin = data.Login.Claimed ~= day,
+	})
+	-- what other players see over your head
+	player:SetAttribute("Level", data.Level)
+	player:SetAttribute("Title", PlayerData.Title(data))
+	player:SetAttribute("Wins", data.Wins)
+end
+
+function PlayerData.AddCoins(player, amount)
+	local data = profiles[player]
+	if not data then
+		return
+	end
+	data.Coins = math.max(0, data.Coins + math.floor(amount))
+end
+
+-- Adds XP and handles level ups. Returns how many levels were gained.
+function PlayerData.AddXP(player, amount)
+	local data = profiles[player]
+	if not data then
+		return 0
+	end
+	data.XP += math.floor(amount)
+	local gained = 0
+	while data.XP >= Config.XPForLevel(data.Level) do
+		data.XP -= Config.XPForLevel(data.Level)
+		data.Level += 1
+		gained += 1
+	end
+	if gained > 0 then
+		Remotes.Announce:FireClient(player, "LEVEL UP!", "Level " .. data.Level .. "  ·  " .. PlayerData.Title(data))
+	end
+	return gained
+end
+
+-- Daily login reward: once per UTC day, bigger for every day in a row
+function PlayerData.ClaimLogin(player)
+	local data = profiles[player]
+	local day = today()
+	if not data or data.Login.Claimed == day then
+		return false, 0
+	end
+	if data.Login.LastDay == day - 1 then
+		data.Login.Streak += 1
+	else
+		data.Login.Streak = 1
+	end
+	data.Login.LastDay = day
+	data.Login.Claimed = day
+	local coins = Config.LoginRewards[math.min(data.Login.Streak, #Config.LoginRewards)]
+	PlayerData.AddCoins(player, coins)
+	PlayerData.Send(player)
+	return true, coins
+end
+
+return PlayerData

@@ -1,6 +1,78 @@
--- Numbers and settings for the game. Both the server and players' screens can read this.
+-- MIDDLE WORD settings. Both the server and players' screens read this. Change numbers here to tune the game.
 local Config = {
-	GameName = "Roblox Game 2",
+	GameName = "MIDDLE WORD",
+	SaveKey = "MiddleWord_v1", -- DataStore name (change it to wipe everyone's progress)
+	-- Classic stud texture (the image uploaded for Roll a Rock; works in your other games too)
+	StudTexture = "rbxassetid://104937861276089",
+
+	-- How far (in dictionary words) each starting word is from the answer
+	Difficulty = {
+		Easy = { Min = 400, Max = 2500 },
+		Normal = { Min = 1500, Max = 9000 },
+		Hard = { Min = 6000, Max = 25000 },
+	},
+
+	-- Game modes. Players = how many a match needs (FFA starts with as few as MinPlayers after a countdown).
+	Modes = {
+		Duel = { Name = "1v1 Duel", Players = 2, TimeLimit = 300, Ranked = true },
+		Teams = { Name = "2v2 Teams", Players = 4, TimeLimit = 300, TeamSize = 2 },
+		FFA = { Name = "Free For All", Players = 8, MinPlayers = 2, Countdown = 20, TimeLimit = 300 },
+		Practice = { Name = "Practice", Players = 1, Solo = true },
+		Daily = { Name = "Daily Puzzle", Players = 1, Solo = true },
+	},
+	MatchStartDelay = 4, -- seconds of "3, 2, 1" in the arena before the first guess
+	ResultsTime = 10, -- seconds on the results screen before going back to the lobby
+	UnsolvedGuessPenalty = 30, -- 2v2: a teammate who doesn't solve counts as this many guesses
+
+	-- Rewards (coins and XP). Winning pays a lot more than losing.
+	Rewards = {
+		Win = { Coins = 60, XP = 120 },
+		Loss = { Coins = 20, XP = 45 }, -- solved, but not first
+		Unsolved = { Coins = 10, XP = 25 }, -- played to the end without solving
+		FFAFirst = { Coins = 80, XP = 150 }, -- FFA scales from this (1st) down to Loss (last solver)
+		StreakBonusPerWin = 10, -- extra coins per win in your current streak
+		StreakBonusMax = 50,
+		Daily = { Coins = 50, XP = 80 }, -- solving the Daily Puzzle (once a day)
+		DailyStreakBonusPerDay = 5,
+		DailyStreakBonusMax = 50,
+		Practice = { Coins = 5, XP = 15 }, -- per solved practice puzzle...
+		PracticeDailyCap = 10, -- ...for the first 10 each day
+	},
+	-- Coins for logging in on consecutive days (day 7 and after: the last one)
+	LoginRewards = { 25, 35, 50, 65, 80, 100, 150 },
+
+	-- Ranked rating (1v1 Duels): everyone starts here
+	StartRating = 1000,
+	RatingK = 32,
+
+	-- XP needed to go from level L to L+1 = Base + PerLevel * (L - 1)
+	LevelXP = { Base = 100, PerLevel = 40 },
+	-- Titles you get from your level (more titles come from achievements)
+	LevelTitles = {
+		{ Level = 1, Title = "Word Rookie" },
+		{ Level = 5, Title = "Page Turner" },
+		{ Level = 10, Title = "Word Nerd" },
+		{ Level = 20, Title = "Bookworm" },
+		{ Level = 30, Title = "Word Wizard" },
+		{ Level = 45, Title = "The Professor" },
+		{ Level = 60, Title = "Dictionary Demon" },
+		{ Level = 80, Title = "Walking Thesaurus" },
+		{ Level = 100, Title = "Unbeatable" },
+	},
 }
+
+function Config.XPForLevel(level)
+	return Config.LevelXP.Base + Config.LevelXP.PerLevel * (level - 1)
+end
+
+function Config.TitleForLevel(level)
+	local title = Config.LevelTitles[1].Title
+	for _, entry in Config.LevelTitles do
+		if level >= entry.Level then
+			title = entry.Title
+		end
+	end
+	return title
+end
 
 return Config

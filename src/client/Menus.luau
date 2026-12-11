@@ -1,0 +1,313 @@
+-- The lobby screens: coins/level bar, PLAY menu, stats, daily reward button, matchmaking banner.
+local ContextActionService = game:GetService("ContextActionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local UI = require(script.Parent.UI)
+local Net = require(script.Parent.Net)
+local Notify = require(script.Parent.Notify)
+local Format = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Format"))
+local C = UI.Colors
+
+local Menus = {}
+local inGame = false
+
+-- ===== Top bar: coins, level, XP =====
+local hud = UI.Make("Frame", { Name = "HUD", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = UI.Root })
+
+local coinBox = UI.Panel({ Position = UDim2.fromOffset(16, 64), Size = UDim2.fromOffset(190, 50), BackgroundColor3 = C.Gold, Parent = hud })
+local coinIcon = UI.Make("Frame", { BackgroundColor3 = Color3.fromRGB(255, 230, 120), Position = UDim2.fromOffset(9, 7), Size = UDim2.fromOffset(36, 36), Parent = coinBox })
+UI.Corner(coinIcon, 18)
+UI.Stroke(coinIcon, 3)
+UI.Label({ Text = "C", Size = UDim2.fromScale(1, 1), TextColor3 = Color3.fromRGB(200, 140, 20), Parent = coinIcon })
+local coinText = UI.Label({ Text = "0", Position = UDim2.fromOffset(50, 6), Size = UDim2.new(1, -60, 1, -12), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.White, Parent = coinBox })
+UI.TextStroke(coinText, 2)
+
+local levelBox = UI.Panel({ Position = UDim2.fromOffset(16, 122), Size = UDim2.fromOffset(250, 66), Parent = hud })
+local levelBadge = UI.Make("Frame", { BackgroundColor3 = C.Purple, Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(50, 50), Parent = levelBox })
+UI.Corner(levelBadge, 25)
+UI.Stroke(levelBadge, 3)
+local levelText = UI.Label({ Text = "1", Size = UDim2.fromScale(1, 1), TextColor3 = C.White, Parent = levelBadge })
+UI.TextStroke(levelText, 2)
+local titleText = UI.Label({ Text = "Word Rookie", Position = UDim2.fromOffset(66, 6), Size = UDim2.new(1, -74, 0, 26), TextXAlignment = Enum.TextXAlignment.Left, Parent = levelBox })
+local xpBack = UI.Make("Frame", { BackgroundColor3 = C.PanelDark, Position = UDim2.fromOffset(66, 36), Size = UDim2.new(1, -76, 0, 20), Parent = levelBox })
+UI.Corner(xpBack, 10)
+UI.Stroke(xpBack, 2)
+local xpFill = UI.Make("Frame", { BackgroundColor3 = C.Green, Size = UDim2.fromScale(0, 1), Parent = xpBack })
+UI.Corner(xpFill, 10)
+local xpText = UI.Label({ Text = "", Size = UDim2.fromScale(1, 1), TextColor3 = C.White, ZIndex = 2, Parent = xpBack })
+UI.TextStroke(xpText, 1.5)
+
+-- ===== Side buttons =====
+local playMenu, statsPanel -- (made below)
+local function toggle(panel)
+	local open = not panel.Visible
+	playMenu.Visible, statsPanel.Visible = false, false
+	if open then
+		UI.PopIn(panel)
+		UI.Select(panel:FindFirstChild("First", true))
+	else
+		UI.Deselect()
+	end
+end
+
+UI.Button({
+	Text = "PLAY",
+	Color = C.Green,
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -24),
+	Size = UDim2.fromOffset(240, 76),
+	Parent = hud,
+}, function()
+	toggle(playMenu)
+end)
+UI.Button({ Text = "STATS", Color = C.Blue, Position = UDim2.fromOffset(16, 200), Size = UDim2.fromOffset(120, 48), Parent = hud }, function()
+	toggle(statsPanel)
+end)
+local rewardButton = UI.Button({ Text = "DAILY GIFT!", Color = C.Orange, Position = UDim2.fromOffset(16, 256), Size = UDim2.fromOffset(160, 48), Visible = false, Parent = hud }, function()
+	Net.Ask("ClaimLogin")
+end)
+local padHint = UI.Label({
+	Text = "Press Y to play",
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -104),
+	Size = UDim2.fromOffset(240, 24),
+	TextColor3 = C.White,
+	Visible = false,
+	Parent = hud,
+})
+UI.TextStroke(padHint, 2)
+
+-- ===== PLAY menu =====
+playMenu = UI.Panel({
+	Name = "PlayMenu",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromOffset(760, 470),
+	Visible = false,
+	ZIndex = 10,
+	Parent = UI.Root,
+})
+UI.Label({ Text = "CHOOSE A MODE", Position = UDim2.fromOffset(0, 12), Size = UDim2.new(1, 0, 0, 44), ZIndex = 11, Parent = playMenu })
+UI.Button({ Text = "X", Color = C.Red, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 12), Size = UDim2.fromOffset(44, 44), ZIndex = 11, Parent = playMenu }, function()
+	toggle(playMenu)
+end)
+
+local function card(x, y, w, h, color, title, desc)
+	local f = UI.Make("Frame", { BackgroundColor3 = color, Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), ZIndex = 11, Parent = playMenu })
+	UI.Corner(f, 14)
+	UI.Stroke(f, 3)
+	local t = UI.Label({ Text = title, Position = UDim2.fromOffset(10, 8), Size = UDim2.new(1, -20, 0, 34), TextColor3 = C.White, ZIndex = 12, Parent = f })
+	UI.TextStroke(t, 2)
+	local d = UI.Label({ Text = desc, Position = UDim2.fromOffset(12, 44), Size = UDim2.new(1, -24, 0, 40), TextColor3 = C.White, TextScaled = true, Font = Enum.Font.GothamBold, ZIndex = 12, Parent = f })
+	d.TextWrapped = true
+	return f
+end
+
+local function queue(mode)
+	local result = Net.Ask("Queue", mode)
+	if result.Ok then
+		toggle(playMenu)
+	else
+		Notify.Toast(result.Error or "Couldn't join.", "error")
+	end
+end
+
+-- Online modes
+local modes = {
+	{ "Duel", "1v1 DUEL", "Beat one rival. Ranked!", C.Red },
+	{ "Teams", "2v2 TEAMS", "Team guesses add up. Fewest wins.", C.Blue },
+	{ "FFA", "FREE FOR ALL", "Up to 8 players. Fewest guesses wins.", C.Purple },
+}
+for i, m in modes do
+	local f = card(20 + (i - 1) * 244, 70, 232, 170, m[4], m[2], m[3])
+	local b = UI.Button({ Name = i == 1 and "First" or "Join", Text = "FIND MATCH", Color = C.Green, Position = UDim2.new(0, 12, 1, -58), Size = UDim2.new(1, -24, 0, 46), ZIndex = 13, Parent = f }, function()
+		queue(m[1])
+	end)
+	b.ZIndex = 13
+end
+
+-- Daily
+local dailyCard = card(20, 256, 352, 196, C.Orange, "DAILY PUZZLE", "Same puzzle for everyone today. Keep your streak!")
+local dailyInfo = UI.Label({ Text = "", Position = UDim2.fromOffset(12, 88), Size = UDim2.new(1, -24, 0, 30), TextColor3 = C.White, ZIndex = 12, Parent = dailyCard })
+UI.TextStroke(dailyInfo, 2)
+local dailyButton = UI.Button({ Text = "PLAY DAILY", Color = C.Green, Position = UDim2.new(0, 12, 1, -58), Size = UDim2.new(1, -24, 0, 46), ZIndex = 13, Parent = dailyCard }, function()
+	local result = Net.Ask("Daily")
+	if result.Ok then
+		toggle(playMenu)
+	else
+		Notify.Toast(result.Error or "Couldn't start.", "info")
+	end
+end)
+
+-- Practice
+local practiceCard = card(388, 256, 352, 196, C.Green, "PRACTICE", "Solo puzzles. No pressure, small rewards.")
+for i, diff in { "Easy", "Normal", "Hard" } do
+	local colors = { C.Blue, C.Orange, C.Red }
+	UI.Button({ Text = string.upper(diff), Color = colors[i], Position = UDim2.new(0, 12 + (i - 1) * 110, 1, -58), Size = UDim2.fromOffset(102, 46), ZIndex = 13, Parent = practiceCard }, function()
+		local result = Net.Ask("Practice", diff)
+		if result.Ok then
+			toggle(playMenu)
+		else
+			Notify.Toast(result.Error or "Couldn't start.", "error")
+		end
+	end)
+end
+UI.Label({ Text = "Pick a difficulty:", Position = UDim2.fromOffset(12, 92), Size = UDim2.new(1, -24, 0, 26), TextColor3 = C.White, ZIndex = 12, Parent = practiceCard })
+
+-- ===== Stats =====
+statsPanel = UI.Panel({
+	Name = "Stats",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.fromOffset(520, 470),
+	Visible = false,
+	ZIndex = 10,
+	Parent = UI.Root,
+})
+UI.Label({ Text = "YOUR STATS", Position = UDim2.fromOffset(0, 12), Size = UDim2.new(1, 0, 0, 44), ZIndex = 11, Parent = statsPanel })
+UI.Button({ Name = "First", Text = "X", Color = C.Red, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 12), Size = UDim2.fromOffset(44, 44), ZIndex = 11, Parent = statsPanel }, function()
+	toggle(statsPanel)
+end)
+local statsList = UI.Make("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(24, 66), Size = UDim2.new(1, -48, 1, -84), ZIndex = 11, Parent = statsPanel }, {
+	UI.Make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
+})
+local statRows = {}
+local function statRow(i, name)
+	local row = UI.Make("Frame", { BackgroundColor3 = i % 2 == 0 and C.PanelDark or C.Panel, Size = UDim2.new(1, 0, 0, 30), LayoutOrder = i, ZIndex = 11, Parent = statsList })
+	UI.Corner(row, 8)
+	UI.Label({ Text = name, Position = UDim2.fromOffset(10, 3), Size = UDim2.new(0.6, 0, 1, -6), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 12, Parent = row })
+	statRows[name] = UI.Label({ Text = "-", Position = UDim2.new(0.6, 0, 0, 3), Size = UDim2.new(0.4, -10, 1, -6), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = C.Blue, ZIndex = 12, Parent = row })
+end
+local statNames = { "Wins", "Losses", "Games played", "Win streak", "Best win streak", "Average guesses (wins)", "Fewest guesses", "Puzzles solved", "1v1 rating", "Daily streak", "Best Daily", "Login streak" }
+for i, name in statNames do
+	statRow(i, name)
+end
+
+-- ===== Matchmaking banner =====
+local queueBar = UI.Panel({
+	Name = "Queue",
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 64),
+	Size = UDim2.fromOffset(420, 64),
+	BackgroundColor3 = C.Blue,
+	Visible = false,
+	ZIndex = 20,
+	Parent = UI.Root,
+})
+local queueText = UI.Label({ Text = "", Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -140, 1, -16), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = C.White, ZIndex = 21, Parent = queueBar })
+UI.TextStroke(queueText, 2)
+UI.Button({ Text = "CANCEL", Color = C.Red, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(110, 44), ZIndex = 21, Parent = queueBar }, function()
+	Net.Ask("LeaveQueue")
+	queueBar.Visible = false
+end)
+
+local dots = 0
+Net.QueueStatus.OnClientEvent:Connect(function(status)
+	if not status then
+		queueBar.Visible = false
+		return
+	end
+	if not queueBar.Visible then
+		UI.PopIn(queueBar)
+	end
+	dots = dots % 3 + 1
+	local text = "Finding " .. status.Name .. string.rep(".", dots) .. "\n" .. status.Count .. "/" .. (status.Mode == "FFA" and status.Max or status.Needed) .. " players"
+	if status.StartsIn then
+		text = status.Name .. " starts in " .. status.StartsIn .. "!\n" .. status.Count .. "/" .. status.Max .. " players"
+	end
+	queueText.Text = text
+end)
+
+-- ===== Fill in from the profile =====
+local function refresh(p)
+	if not p then
+		return
+	end
+	coinText.Text = Format.Number(p.Coins)
+	levelText.Text = tostring(p.Level)
+	titleText.Text = p.Title
+	xpFill.Size = UDim2.fromScale(math.clamp(p.XP / math.max(1, p.XPNeeded), 0, 1), 1)
+	xpText.Text = Format.Number(p.XP) .. " / " .. Format.Number(p.XPNeeded) .. " XP"
+	rewardButton.Visible = p.CanClaimLogin and not inGame
+	local values = {
+		["Wins"] = p.Wins,
+		["Losses"] = p.Losses,
+		["Games played"] = p.Games,
+		["Win streak"] = p.WinStreak,
+		["Best win streak"] = p.BestStreak,
+		["Average guesses (wins)"] = p.AverageGuesses > 0 and p.AverageGuesses or "-",
+		["Fewest guesses"] = p.BestGuesses > 0 and p.BestGuesses or "-",
+		["Puzzles solved"] = p.Solves,
+		["1v1 rating"] = p.Rating,
+		["Daily streak"] = p.DailyStreak .. " days",
+		["Best Daily"] = p.DailyBest > 0 and (p.DailyBest .. " guesses") or "-",
+		["Login streak"] = p.LoginStreak .. " days",
+	}
+	for name, label in statRows do
+		label.Text = tostring(values[name])
+	end
+	if p.DailyDone and p.DailyToday then
+		dailyInfo.Text = p.DailyToday.Solved and ("Done! Solved in " .. p.DailyToday.Guesses .. " guesses") or "Done for today. Try again tomorrow!"
+		dailyButton.Text = "COME BACK TOMORROW"
+		dailyButton.BackgroundColor3 = C.Grey
+	else
+		dailyInfo.Text = p.DailyStreak > 0 and ("Streak: " .. p.DailyStreak .. " days") or "Start a streak!"
+		dailyButton.Text = "PLAY DAILY"
+		dailyButton.BackgroundColor3 = C.Green
+	end
+end
+Net.ProfileChanged.Event:Connect(refresh)
+refresh(Net.Profile)
+
+-- Coins counting up when they change
+local shownCoins = nil
+Net.ProfileChanged.Event:Connect(function(p)
+	if shownCoins and p.Coins > shownCoins then
+		local gained = p.Coins - shownCoins
+		local pop = UI.Label({ Text = "+" .. Format.Number(gained), Position = UDim2.new(1, 8, 0, 4), Size = UDim2.fromOffset(120, 40), TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Parent = coinBox })
+		UI.TextStroke(pop, 2)
+		UI.Tween(pop, 1.2, { Position = UDim2.new(1, 8, 0, -30), TextTransparency = 1 })
+		task.delay(1.3, function()
+			pop:Destroy()
+		end)
+	end
+	shownCoins = p.Coins
+end)
+
+-- ===== Controller: Y opens PLAY, B closes =====
+ContextActionService:BindAction("MW_Play", function(_, state)
+	if state == Enum.UserInputState.Begin and not inGame then
+		toggle(playMenu)
+	end
+	return Enum.ContextActionResult.Pass
+end, false, Enum.KeyCode.ButtonY)
+ContextActionService:BindAction("MW_Close", function(_, state)
+	if state == Enum.UserInputState.Begin and (playMenu.Visible or statsPanel.Visible) then
+		playMenu.Visible, statsPanel.Visible = false, false
+		UI.Deselect()
+		return Enum.ContextActionResult.Sink
+	end
+	return Enum.ContextActionResult.Pass
+end, false, Enum.KeyCode.ButtonB)
+
+task.spawn(function()
+	while true do
+		padHint.Visible = UI.IsGamepad() and not inGame
+		task.wait(1)
+	end
+end)
+
+-- Hide the lobby screens during a round
+function Menus.SetInGame(value)
+	inGame = value
+	hud.Visible = not value
+	if value then
+		playMenu.Visible, statsPanel.Visible, queueBar.Visible = false, false, false
+	end
+	if Net.Profile then
+		rewardButton.Visible = Net.Profile.CanClaimLogin and not value
+	end
+end
+
+Net.Ask("Profile")
+return Menus
