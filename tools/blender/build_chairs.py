@@ -264,6 +264,19 @@ diamond = new_obj("Diamond", bm)
 
 MESHES = [shell, cushion, throne, trim, wing, halo, hover, diamond]
 
+# ================= slim the heavy meshes (for phones) =================
+# Smooth curved shapes have far more triangles than they need. Collapse-decimate anything over the
+# budget down to it; the shape (and its size) stays the same to the eye.
+TRI_BUDGET = 6000
+for ob in MESHES:
+    tris = sum(len(p.vertices) - 2 for p in ob.data.polygons)
+    if tris > TRI_BUDGET:
+        m = ob.modifiers.new("slim", "DECIMATE"); m.decimate_type = "COLLAPSE"; m.ratio = TRI_BUDGET / tris
+        m.use_collapse_triangulate = True
+        apply_mods(ob)
+        for p in ob.data.polygons:
+            p.use_smooth = True
+
 # ================= record centers/sizes (Roblox coords) =================
 info = {}
 for ob in MESHES:

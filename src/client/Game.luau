@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ContextActionService = game:GetService("ContextActionService")
 local TextChatService = game:GetService("TextChatService")
 local UserInputService = game:GetService("UserInputService")
+local TextService = game:GetService("TextService")
 local RunService = game:GetService("RunService")
 
 local UI = require(script.Parent.UI)
@@ -106,7 +107,10 @@ local box = UI.Make("TextBox", {
 	PlaceholderText = "Type a word...",
 	PlaceholderColor3 = C.Grey,
 	Text = "",
-	TextScaled = true,
+	-- a fixed, big text size (auto-sized text came out tiny on phones); it only shrinks for long words
+	TextScaled = false,
+	TextSize = 36,
+	TextXAlignment = Enum.TextXAlignment.Left,
 	ClearTextOnFocus = false,
 	Selectable = true,
 	ZIndex = 6,
@@ -114,7 +118,19 @@ local box = UI.Make("TextBox", {
 })
 UI.Corner(box, 14)
 UI.Stroke(box, 4)
-UI.Make("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14), PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10), Parent = box })
+UI.Make("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14), PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 6), Parent = box })
+local GUESS_TEXT, GUESS_ROOM = 36, 340 - 28 - 6 -- text size, and the width the letters can use
+local function fitGuessText()
+	local shown = box.Text ~= "" and box.Text or box.PlaceholderText
+	local ok, bounds = pcall(TextService.GetTextSize, TextService, shown, GUESS_TEXT, UI.Font, Vector2.new(4000, 200))
+	local size = GUESS_TEXT
+	if ok and typeof(bounds) == "Vector2" and bounds.X > GUESS_ROOM then
+		size = math.max(18, math.floor(GUESS_TEXT * GUESS_ROOM / bounds.X))
+	end
+	box.TextSize = size
+end
+box:GetPropertyChangedSignal("Text"):Connect(fitGuessText)
+fitGuessText()
 local errorLabel = UI.Label({ Text = "", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 542), Size = UDim2.fromOffset(560, 26), TextColor3 = C.Red, ZIndex = 6, Parent = screen })
 UI.Make("UIStroke", { Thickness = 2, Color = C.White, Parent = errorLabel })
 local hintLabel = UI.Label({ Text = "", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 570), Size = UDim2.fromOffset(560, 22), TextColor3 = C.White, ZIndex = 6, Parent = screen })

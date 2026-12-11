@@ -88,12 +88,12 @@ data.Inventory.Galaxy = true
 Request.OnServerInvoke(p1, "EquipSkin", "Galaxy")
 SIM.sit(p1, seat)
 SIM.advance(0.5)
-local model = seat:FindFirstChild("SkinEffect")
+local model = seat:FindFirstChild("SkinModel")
 local function count(m) local n = 0 for _, c in m:GetChildren() do if c.ClassName == "Part" then n += 1 end end return n end
 print("galaxy chair model parts:", model and model.ClassName, model and count(model), "hidden legs:", hiddenLegs())
 SIM.sit(p1, nil)
 SIM.advance(0.5)
-print("stood up: model gone", seat:FindFirstChild("SkinEffect") == nil, "hidden legs:", hiddenLegs())
+print("stood up: model gone", seat:FindFirstChild("SkinModel") == nil, "hidden legs:", hiddenLegs())
 -- with the Blender meshes imported (ReplicatedStorage.ChairMeshes), the fancy chairs use them
 local Instance = { new = SIM.newInstance }
 local meshes = Instance.new("Model")
@@ -107,16 +107,16 @@ meshes.Parent = game:GetService("ReplicatedStorage")
 local function meshNames(m) local out = {} for _, c in m:GetChildren() do if c.ClassName == "MeshPart" then table.insert(out, c.Name) end end table.sort(out) return table.concat(out, ",") end
 SIM.sit(p1, seat)
 SIM.advance(0.5)
-model = seat:FindFirstChild("SkinEffect")
+model = seat:FindFirstChild("SkinModel")
 print("galaxy with meshes:", meshNames(model), "seat hidden:", seat.Transparency)
 data.Inventory.Nebula = true
 Request.OnServerInvoke(p1, "EquipSkin", "Nebula")
 SIM.advance(0.5)
-model = seat:FindFirstChild("SkinEffect")
+model = seat:FindFirstChild("SkinModel")
 print("nebula with meshes:", meshNames(model), "seat hidden:", seat.Transparency)
 SIM.sit(p1, nil)
 SIM.advance(0.5)
-print("stood up: seat back:", seat.Transparency, "model gone:", seat:FindFirstChild("SkinEffect") == nil)
+print("stood up: seat back:", seat.Transparency, "model gone:", seat:FindFirstChild("SkinModel") == nil)
 local storeIcon = named("StoreIcon")
 local img = nil
 for _, d in storeIcon:GetDescendants() do if d.ClassName == "ImageLabel" then img = d.Image end end
