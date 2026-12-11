@@ -92,8 +92,8 @@ local Config = {
 		{ Id = 0, Coins = 12000, Robux = 400, Name = "Vault of Coins" },
 	},
 	GamePasses = {
-		DoubleCoins = { Id = 0, Robux = 199, Name = "2x Coins", Description = "Double the coins from every match, Daily Puzzle and practice win. Forever!" },
-		VIP = { Id = 0, Robux = 299, Name = "VIP", Description = "The animated Diamond VIP chair, a VIP tag over your head and double daily gift coins." },
+		DoubleCoins = { Id = 0, Robux = 25, Name = "2x Coins", Description = "Double the coins from every match, Daily Puzzle and practice win. Forever!" },
+		VIP = { Id = 0, Robux = 99, Name = "VIP", Description = "The animated Diamond VIP chair, a VIP tag over your head and double daily gift coins." },
 	},
 }
 
